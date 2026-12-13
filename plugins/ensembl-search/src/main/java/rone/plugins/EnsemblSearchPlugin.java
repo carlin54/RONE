@@ -43,7 +43,7 @@ public class EnsemblSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 3)
+	@Extension(ordinal = 4)
 	public static class EnsemblSearchExtension extends SearchExtension {
 		@Override
 		public JMenu getMenu() {

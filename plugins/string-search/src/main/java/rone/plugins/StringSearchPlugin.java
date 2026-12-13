@@ -46,7 +46,7 @@ public class StringSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 6)
+	@Extension(ordinal = 7)
 	public static class StringSearchExtension extends SearchExtension {
 		@Override
 		public JMenu getMenu() {

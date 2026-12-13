@@ -62,7 +62,8 @@ class ManualScreenshots extends UiTestBase {
 			startStubServer();
 			Path plugins = home.resolve("plugins");
 			Files.createDirectories(plugins);
-			for (String id : new String[] { "reactome", "targetmine", "percellome" }) {
+			for (String id : new String[] { "reactome", "targetmine", "percellome", "intermine", "ensembl",
+					"uniprot", "gprofiler", "string", "ncbi" }) {
 				Path jar = ROOT.resolve("plugins/" + id + "-search/target/" + id + "-plugin-2.0.0.jar");
 				assertThat(jar).as("build the plugins first (mvn package)").exists();
 				Files.copy(jar, plugins.resolve(jar.getFileName()));
@@ -93,10 +94,26 @@ class ManualScreenshots extends UiTestBase {
 			boolean human = ex.getRequestURI().getQuery().contains("extraValue=\"H. sapiens\"");
 			reply(ex, fixture("targetmine", (human ? "human-" : "") + gene));
 		});
+		// The newer plugins get the responses recorded live, whatever the genes asked.
+		liveContext("/humanmine/service/query/results", "intermine-humanmine-pathways-TP53.json");
+		liveContext("/ensembl/lookup/symbol/", "ensembl-lookup-symbols.json");
+		liveContext("/gprofiler/api/gost/profile/", "gprofiler-gost.json");
+		liveContext("/string/api/json/interaction_partners", "string-partners.json");
 		server.start();
 		String base = "http://127.0.0.1:" + server.getAddress().getPort();
+		System.setProperty("rone.intermine.humanmine.url", base + "/humanmine/service");
+		System.setProperty("rone.ensembl.url", base + "/ensembl");
+		System.setProperty("rone.gprofiler.url", base + "/gprofiler");
+		System.setProperty("rone.string.url", base + "/string");
 		System.setProperty("rone.reactome.url", base + "/AnalysisService");
 		System.setProperty("rone.targetmine.url", base + "/targetmine/service");
+	}
+
+	private void liveContext(String path, String file) {
+		server.createContext(path, ex -> {
+			ex.getRequestBody().readAllBytes();
+			reply(ex, new String(Files.readAllBytes(ROOT.resolve("doc/live-fixtures/" + file)), StandardCharsets.UTF_8));
+		});
 	}
 
 	/** A live recording from docs/live-fixtures, else the trimmed copy the plugin tests use. */
@@ -129,6 +146,10 @@ class ManualScreenshots extends UiTestBase {
 		}
 		System.clearProperty("rone.reactome.url");
 		System.clearProperty("rone.targetmine.url");
+		for (String p : new String[] { "rone.intermine.humanmine.url", "rone.ensembl.url", "rone.gprofiler.url",
+				"rone.string.url" }) {
+			System.clearProperty(p);
+		}
 	}
 
 	/** Saves the smallest rectangle holding every visible window (frames, dialogs, popup menus). */
@@ -275,6 +296,50 @@ class ManualScreenshots extends UiTestBase {
 		window.menuItem("plugin:targetmine:human").click();
 		window.tabbedPane().selectTab(awaitReactomeOrTargetMine("TargetMine").getName());
 		shoot("08-targetmine-results");
+
+		// The whole Plugins menu, and InterMine's per-mine submenus.
+		window.tabbedPane().selectTab("expression.csv");
+		JTableFixture genes = window.table("table:expression.csv");
+		genes.cell(org.assertj.swing.data.TableCell.row(0).column(0)).click();
+		window.menuItem("menuPlugins").click();
+		shoot("08b-plugins-menu");
+		window.menuItem("plugin:intermine").click();
+		window.menuItem("plugin:intermine:humanmine").click();
+		shoot("08c-intermine-menu");
+		window.menuItem("plugin:intermine:humanmine:pathways").click();
+		window.tabbedPane().selectTab(awaitReactomeOrTargetMine("HumanMine").getName());
+		shoot("08d-humanmine-results");
+
+		// g:Profiler enrichment of the whole Gene column.
+		window.tabbedPane().selectTab("expression.csv");
+		window.table("table:expression.csv").tableHeader().clickColumn(0);
+		window.menuItem("menuPlugins").click();
+		window.menuItem("plugin:gprofiler").click();
+		window.menuItem("plugin:gprofiler:gost").click();
+		shoot("08e-gprofiler-menu");
+		window.menuItem("plugin:gprofiler:gost:human").click();
+		window.tabbedPane().selectTab(awaitReactomeOrTargetMine("g:Profiler").getName());
+		shoot("08f-gprofiler-results");
+
+		// STRING partners and Ensembl IDs for TP53 and EGFR.
+		window.tabbedPane().selectTab("expression.csv");
+		window.table("table:expression.csv").selectCells(org.assertj.swing.data.TableCell.row(0).column(0),
+				org.assertj.swing.data.TableCell.row(1).column(0));
+		window.menuItem("menuPlugins").click();
+		window.menuItem("plugin:string").click();
+		window.menuItem("plugin:string:partners").click();
+		window.menuItem("plugin:string:partners:human").click();
+		window.tabbedPane().selectTab(awaitReactomeOrTargetMine("STRING").getName());
+		shoot("08g-string-partners");
+		window.tabbedPane().selectTab("expression.csv");
+		window.table("table:expression.csv").selectCells(org.assertj.swing.data.TableCell.row(0).column(0),
+				org.assertj.swing.data.TableCell.row(1).column(0));
+		window.menuItem("menuPlugins").click();
+		window.menuItem("plugin:ensembl").click();
+		window.menuItem("plugin:ensembl:genes").click();
+		window.menuItem("plugin:ensembl:genes:human").click();
+		window.tabbedPane().selectTab(awaitReactomeOrTargetMine("Ensembl").getName());
+		shoot("08h-ensembl-results");
 
 		// Join expression with pathways.
 		window.menuItem("menuTable").click();

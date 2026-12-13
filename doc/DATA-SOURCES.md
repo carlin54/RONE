@@ -1,7 +1,8 @@
 # Other data sources RONE could search
 
-This survey covers databases that could become RONE plugins, beyond the three it ships with
-(Reactome, TargetMine, Percellome). Each one was checked on 2026-12-13 with a real request
+This survey covers databases that could become RONE plugins, beyond the three RONE 2.0 started
+with (Reactome, TargetMine, Percellome). Ranks 1 to 6 are now built in; see
+[What was built](#what-was-built). Each one was checked on 2026-12-13 with a real request
 from a Windows PC running Garuda 1.4. Every source below answered **HTTP 200** to that
 request. The licence and usage notes come from each provider's own documentation, linked
 in the table.
@@ -35,8 +36,25 @@ The next two are **Ensembl** (identifier mapping) and **g:Profiler** (list enric
 three are stable, open, keyless and well documented. I would skip KEGG because of its licence,
 and skip Enrichr and PANTHER because they are already gadgets.
 
-None of these are built yet. Each is a new integration, so it should be agreed before work
-starts.
+## What was built
+
+Carlin asked for all six recommended sources (ranks 1 to 6). They are built as plugins, each
+tested against a local stub and against responses recorded live on 2026-12-13
+([`live-fixtures/`](live-fixtures/)):
+
+| Plugin | Service and version on 2026-12-13 | Notes from the live check |
+|---|---|---|
+| InterMine | HumanMine (API 34), MouseMine (API 25), FlyMine (API 35), WormMine (API 33) and YeastMine (API 35) at the Alliance, AllianceMine (API 35) | The InterMine registry no longer lists HumanMine, WormMine or YeastMine, but they answer. RatMine and ZebrafishMine are gone; AllianceMine holds rat and zebrafish genes, so those menu items add a `Gene.organism.name` constraint. FlyMine and HumanMine sometimes reset connections; `WebClient` retries |
+| Ensembl | REST API 15.12, GRCh38 | `POST /lookup/symbol` leaves unknown symbols out; a single GET answers 400 |
+| UniProt | rest.uniprot.org | Unknown genes give a header-only TSV |
+| g:Profiler | biit.cs.ut.ee/gprofiler | 207 terms for TP53, EGFR, BRCA1, MYC, KRAS; unknown genes convert to "None" |
+| STRING | 12.5 | Unknown genes answer 404 with "not found", which RONE treats as no rows |
+| NCBI E-utilities | eutils | No API key, so RONE waits 400 ms between requests; requests carry `tool=RONE` and no e-mail |
+
+Not built: WikiPathways (no gene-level web service any more), Enrichr and PANTHER (already
+Garuda gadgets), KEGG (academic-only licence). FAANGMine (farm animals) and
+HymenopteraMine are live InterMines that could be added to the InterMine plugin's list in one
+line each, if anyone needs them.
 
 ## Status of the shipped plugins
 

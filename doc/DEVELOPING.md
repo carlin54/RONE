@@ -4,12 +4,13 @@
 
 | Module | What it is |
 |---|---|
-| `rone-plugin-api` | The contract between RONE and its plugins: `SearchPlugin`, `SearchExtension` (adds a menu), `Search` (runs a lookup, returns rows), `Selection`, and `WebClient` (HTTP GET with timeouts and retries) |
-| `plugins/reactome-search`, `plugins/targetmine-search`, `plugins/percellome-search` | The three PF4J plugins. Each builds `<plugin-id>-<version>.jar` with the PF4J manifest entries |
+| `rone-plugin-api` | The contract between RONE and its plugins: `SearchPlugin`, `SearchExtension` (adds a menu; `searchItem` and `speciesMenu` build the usual items), `Search` (runs a lookup, returns rows), `Selection`, `Species` (human, mouse, rat, with each service's name for them) and `WebClient` (HTTP GET and POST with timeouts and retries). Its test jar has `StubServer` and `MenuProbe` for plugin tests |
+| `plugins/*-search` | The nine PF4J plugins: Reactome, TargetMine, InterMine, Ensembl, UniProt, g:Profiler, STRING, NCBI, Percellome. Each builds `<plugin-id>-<version>.jar` with the PF4J manifest entries |
 | `rone-app` | The application, shaded into `RONE-<version>.jar` with every dependency. Main class `rone.ui.MainWindow`; headless check `rone.app.SelfTest` |
 | `rone-gadget` | Assembles the Garuda gadget: `target/RONE-gadget-<version>.zip` and `target/gadget/` |
 | `lib/maven-repo` | Jars that aren't on Maven Central (GarudaSDK 2.0 and its pipeline plugin), in Maven repository layout |
-| `doc/live-fixtures` | Complete responses recorded from the live Reactome and TargetMine services; tests parse them |
+| `doc/live-fixtures` | Complete responses recorded from every live service; the `*LiveResponseTest` suites parse them |
+| `tools/livecheck` | `LiveCheck`, which runs every plugin search against the live services (`./build.sh livecheck`) |
 | `examples/` | Small sample tables used in the README |
 | `data/` | Larger sample data from version 1 (Percellome, SHOE, gene lists) |
 
@@ -57,17 +58,19 @@ tables still use the real mouse.
 
 ## Re-recording the live responses
 
-Reactome and TargetMine change between releases. To check that RONE still understands them,
-fetch the URLs in [live-fixtures/README.md](live-fixtures/README.md) again and save the bodies
+The services change between releases. The quickest check is `./build.sh livecheck`: it runs
+every plugin's real search code against the live services, for human, mouse and rat, and prints
+PASS or FAIL per search. To update the recordings, fetch the URLs in [live-fixtures/README.md](live-fixtures/README.md) again and save the bodies
 over the old files, byte for byte. Then run the `*LiveResponseTest` suites and
 `./build.sh screenshots`. The row counts in the tests will need updating.
 
 ## Adding a search plugin
 
-1. Copy `plugins/targetmine-search` (the simplest) to `plugins/<name>-search`. In its `pom.xml`, change `artifactId`, `plugin.id`, `plugin.class` and the description. Add the module to the root `pom.xml` and as a dependency of `rone-gadget` (and to its assembly's include list).
-2. The `SearchExtension` returns a `JMenu`. Give its items names (`plugin:<name>:<action>`) so tests can find them. On click, take `getCallback().getSelection()`, build your `Search`, call `setUniqueSearchRequests(...)`, and pass it to `getCallback().startSearch(search)`.
+1. Copy `plugins/uniprot-search` (the simplest) to `plugins/<name>-search`. In its `pom.xml`, change `artifactId`, `plugin.id`, `plugin.class` and the description. Add the module to the root `pom.xml` and as a dependency of `rone-gadget` (and to its assembly's include list).
+2. The `SearchExtension` returns a `JMenu`. Build its items with `searchItem(text, "plugin:<name>:<action>", MySearch::new)`, or `speciesMenu(...)` for one item per species. They take the selection, remove duplicates and start the search. The `@Extension(ordinal = n)` sets the menu's place.
 3. In `Search.getSearchResults(Object[] genes)`, return one `Object[]` per row, matching the column names passed to the constructor. Throw an exception with a clear message on failure; RONE shows it to the user. Use `WebClient` for HTTP, and read the service address from a `rone.<name>.url` system property, defaulting to the public service.
-4. Test it against a `com.sun.net.httpserver.HttpServer` stub and against a recorded real response.
+4. Test it against `StubServer` (from the plugin API's test jar) and against a recorded real response (`StubServer.live("<file>")`). Add it to `tools/livecheck`.
+5. `setSearchSize(n)` sets how many selected values go to one `getSearchResults` call; use a large number to send the whole selection at once (as g:Profiler does). `setThreadPoolSize(n)` sets how many calls run at once; keep it at 1 for services with rate limits.
 
 The plugin API, PF4J and org.json are `provided` scope: RONE supplies them at run time.
 

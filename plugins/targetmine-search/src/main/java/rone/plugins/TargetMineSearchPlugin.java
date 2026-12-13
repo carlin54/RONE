@@ -46,7 +46,7 @@ public class TargetMineSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 1)
+	@Extension(ordinal = 2)
 	public static class TargetMineSearchExtension extends SearchExtension {
 
 		@Override

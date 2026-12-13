@@ -50,7 +50,7 @@ public class GProfilerSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 5)
+	@Extension(ordinal = 6)
 	public static class GProfilerSearchExtension extends SearchExtension {
 		@Override
 		public JMenu getMenu() {

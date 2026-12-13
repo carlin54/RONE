@@ -46,7 +46,7 @@ public class NcbiSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 7)
+	@Extension(ordinal = 8)
 	public static class NcbiSearchExtension extends SearchExtension {
 		@Override
 		public JMenu getMenu() {

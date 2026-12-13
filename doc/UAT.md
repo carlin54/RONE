@@ -7,20 +7,20 @@ Run this on a Windows PC with the Garuda 1.4 Community Pack, starting from the b
 You need:
 - `RONE-gadget-2.0.0.zip`, from `./build.sh` or the CI build.
 - The example files `examples/expression.csv` and `examples/pathways.csv`.
-- An internet connection, for the Reactome and TargetMine steps.
+- An internet connection, for the plugin steps (section C).
 
 ## A. Install from the zip
 
 | # | Do | Expect | Result |
 |---|---|---|---|
 | A1 | Close Garuda. Make sure `<Garuda>\gadgets\11136dd6-baa0-49c0-9c1e-d2bec673eec6` does not exist; if it does, move it out of `gadgets\` | Garuda's gadget list has no RONE | |
-| A2 | Start Garuda. Open the **Gadget Installer** and install `RONE-gadget-2.0.0.zip` | The installer reports success. The folder `gadgets\11136dd6-…` now holds `RONE-2.0.0.jar`, `plugins\` (3 jars), `config.txt`, `gadget_config.xml`, `icons\` and `snapshots\`, with no extra subfolder | |
+| A2 | Start Garuda. Open the **Gadget Installer** and install `RONE-gadget-2.0.0.zip` | The installer reports success. The folder `gadgets\11136dd6-…` now holds `RONE-2.0.0.jar`, `plugins\` (9 jars), `config.txt`, `gadget_config.xml`, `icons\` and `snapshots\`, with no extra subfolder | |
 | A3 | On the Dashboard, search for "RONE" and click it | It shows the RONE icon. The details read: Category *Database, Pathways*, Provider *Sony CSL*, and the 2.0 description. The preview shows the new screenshots | |
 | A4 | Double-click RONE | The RONE window opens, titled "RONE", with the *File*, *Table*, *Plugins* and *Help* menus. A welcome prompt shows the version (2.0.0), the author (Carlin R. Connell) and the manual link. No error appears | |
 | A4a | In the welcome prompt, click **Open Manual** | The README opens in the web browser | |
 | A4b | Close RONE, start it again from the Dashboard, tick **Don't show this again**, click **Close**. Restart RONE | The welcome does not appear. *Help › Welcome Screen* still shows it | |
 | A4c | *Help › About RONE*, then *Help › User Manual* | About shows the version, author, licence and project page. User Manual asks before opening the browser | |
-| A5 | Open *Plugins* | It lists *Percellome*, *TargetMine* and *Reactome* | |
+| A5 | Open *Plugins* | It lists *Reactome*, *TargetMine*, *InterMine*, *Ensembl*, *UniProt*, *g:Profiler*, *STRING*, *NCBI* and *Percellome*, in that order | |
 
 ## B. Tables
 
@@ -40,6 +40,16 @@ You need:
 | C1 | Click the **EGFR** cell, then *Plugins › Reactome › with Gene Symbols* | A `Reactome` tab fills within about 30 seconds with EGFR pathways (about 78 rows), with stable IDs `R-HSA-…` | |
 | C2 | Click **TP53**, then *Plugins › TargetMine › with Human Gene Symbols* | A `TargetMine` tab opens with about 189 rows, every one *Homo sapiens* | |
 | C3 | Click **TP53**, then *Plugins › TargetMine › with Gene Symbols (all organisms)* | About 290 rows, including *Rattus norvegicus* | |
+| C3a | Click **TP53**, then *Plugins › InterMine › HumanMine (human) › Pathways*, then *GO Annotations* | `HumanMine Pathways` (about 91 rows) and `HumanMine GO Annotations` (about 209 rows), every row *Homo sapiens* | |
+| C3b | In a new table with **Trp53**, run *InterMine › MouseMine (mouse) › Pathways*; with **Tp53**, *AllianceMine (rat) › Pathways* | MouseMine gives mouse rows only; AllianceMine (rat) gives *Rattus norvegicus* rows only | |
+| C3c | Select **TP53** and **EGFR**, then *Plugins › Ensembl › Gene IDs and Locations › Human* | 2 rows: ENSG00000141510 on chromosome 17 (strand −) and ENSG00000146648 on chromosome 7 (strand +) | |
+| C3d | Click **TP53**, then *Plugins › UniProt › Proteins for Gene Symbols › Human* | 1 row: P04637, P53_HUMAN, length 393, with function and disease text and no `{ECO:…}` tags | |
+| C3e | Click the **Gene** header, then *Plugins › g:Profiler › Functional Enrichment of Selection › Human* | About 200 terms; the top one is KEGG *Breast cancer*. The *Genes* column lists which of the 5 genes are in each term | |
+| C3f | With the Gene column still selected, *g:Profiler › Convert to Ensembl IDs › Human* | 5 rows, one Ensembl ID per gene | |
+| C3g | Select **TP53** and **EGFR**, then *Plugins › STRING › Interaction Partners › Human* | 20 rows, 10 partners per gene, with scores between 0 and 1 | |
+| C3h | Click the **Gene** header, then *STRING › Functional Enrichment of Selection › Human* | Several hundred terms (GO, KEGG, Reactome, …), each with an FDR | |
+| C3i | Click **TP53**, then *Plugins › NCBI › Gene Summaries › Human*, then *GEO Data Sets › Human* | Gene: 1 row, ID 7157, 17p13.1, with a summary. GEO: up to 20 rows of `GSE…` series | |
+| C3j | Type a made-up symbol (for example in a new table, or use **NOTAGENE123**) and run Ensembl, UniProt, STRING partners and NCBI Gene on it | Each finishes with 0 rows and no error | |
 | C4 | Select a gene, then use any *Percellome* search | An error says Percellome is offline (expected: the service has been down since 2025). RONE keeps working | |
 | C5 | Turn off the network, then repeat C1 | The tab shows that the search failed, and an error window explains why. Turn the network back on | |
 

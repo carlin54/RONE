@@ -40,7 +40,7 @@ public class UniProtSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 4)
+	@Extension(ordinal = 5)
 	public static class UniProtSearchExtension extends SearchExtension {
 		@Override
 		public JMenu getMenu() {

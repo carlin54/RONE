@@ -6,17 +6,19 @@ A rebuild of RONE for handing over to the Garuda maintainers. The look and the w
 the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 
 ### Added
+- **Six new data sources, as plugins:** InterMine (HumanMine, MouseMine, FlyMine, WormMine, YeastMine, and AllianceMine for rat and zebrafish: pathways and GO annotations), Ensembl (gene IDs and locations), UniProt (reviewed proteins), g:Profiler (enrichment of the selection, ID conversion), STRING (interaction partners, enrichment) and NCBI (Gene summaries, GEO series). Species are chosen per search: human, mouse or rat.
+- **`./build.sh livecheck`** runs every plugin search against the live services.
 - **Welcome screen and Help menu.** A welcome prompt at start-up (with *Don't show this again*) names the author and links to the manual on GitHub. *Help* has *User Manual*, *Welcome Screen* and *About RONE*. A browser opens only after you press a button.
 - **TargetMine *with Human Gene Symbols*.** A plain TargetMine lookup matches the symbol in every organism (TP53 also returns rat *Tp53*). The new item limits results to human genes.
 - **Self-test.** `java -cp RONE-2.0.0.jar rone.app.SelfTest` checks Java, the GarudaSDK, `config.txt`, the plugins and the database without opening a window.
 - **One-command build.** `build.sh` / `build.cmd`, with a Maven wrapper, produce the installable gadget zip.
-- **Plugin service addresses can be overridden** with `-Drone.reactome.url`, `-Drone.targetmine.url` and `-Drone.percellome.url`.
+- **Plugin service addresses can be overridden** with `-Drone.<plugin>.url` (for example `-Drone.reactome.url`).
 - **The "data received" question names the sender** and says how to skip it next time.
 - 349 automated tests, including UI tests that drive the real windows and Garuda tests against a stand-in core.
 - A full manual in the README with generated screenshots, ecosystem examples, and a survey of other data sources.
 
 ### Changed
-- Built with Maven in modules (plugin API, three plugins, app, gadget) instead of Eclipse projects with jars checked in.
+- Built with Maven in modules (plugin API, nine plugins, app, gadget) instead of Eclipse projects with jars checked in.
 - The database is now HSQLDB, replacing Apache Derby. Derby was retired in 2025, and it can't do FULL OUTER joins, which RONE offers.
 - Compiled for Java 8, so RONE runs on the Java that Garuda 1.4 installs.
 - The Reactome plugin calls the current Reactome Analysis Service directly, with paging.

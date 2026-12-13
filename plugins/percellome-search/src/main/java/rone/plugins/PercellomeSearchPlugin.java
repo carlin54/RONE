@@ -54,7 +54,7 @@ public class PercellomeSearchPlugin extends SearchPlugin {
 		super(wrapper);
 	}
 
-	@Extension(ordinal = 1)
+	@Extension(ordinal = 9)
 	public static class PercellomeSearchExtension extends SearchExtension {
 
 		/** Asks which species to search. Returns null if the user cancels. */

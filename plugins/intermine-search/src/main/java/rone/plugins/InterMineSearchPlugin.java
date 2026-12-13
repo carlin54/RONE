@@ -132,7 +132,7 @@ public class InterMineSearchPlugin extends SearchPlugin {
 		}
 	}
 
-	@Extension(ordinal = 2)
+	@Extension(ordinal = 3)
 	public static class InterMineSearchExtension extends SearchExtension {
 		@Override
 		public JMenu getMenu() {

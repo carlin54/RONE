@@ -165,7 +165,7 @@ If the file exists, RONE asks before replacing it.
 </details>
 
 <details>
-<summary>How to search Reactome and TargetMine</summary>
+<summary>How to search online databases (plugins)</summary>
 
 Plugins search online databases for the values you select, usually gene symbols, and put the
 answers in a new tab. Select the genes first; then choose a search from the *Plugins* menu.
@@ -201,9 +201,50 @@ database for drug-target discovery. It has two searches:
 Columns: Gene Primary Identifier (the Entrez Gene ID), Gene Symbol, Name, Pathways Identifier,
 Pathways Name, Organism Name, Gene Pathways Label 1 and 2 (the KEGG pathway class).
 
+RONE ships with nine plugins. Each has its own submenu under *Plugins*:
+
+![The Plugins menu](doc/images/manual/08b-plugins-menu.png)
+
+| Plugin | What you get | Species | Selection is searched |
+|---|---|---|---|
+| Reactome | Pathways per gene, with statistics | all Reactome species | one gene at a time |
+| TargetMine | Pathways per gene (drug-target warehouse) | human, or all | one gene at a time |
+| InterMine | Pathways or GO annotations per gene, from HumanMine, MouseMine, FlyMine, WormMine, YeastMine and AllianceMine (rat, zebrafish) | one menu per mine | one gene at a time |
+| Ensembl | Ensembl gene ID, name, biotype, chromosome, start, end, strand, assembly | human, mouse, rat | up to 1000 genes per request |
+| UniProt | Reviewed (Swiss-Prot) protein accession, name, length, function, location, disease | human, mouse, rat | one gene at a time |
+| g:Profiler | *Functional Enrichment of Selection*: GO, KEGG, Reactome, WikiPathways, TF, HPO terms enriched in the selected list (adjusted p < 0.05). *Convert to Ensembl IDs* | human, mouse, rat | the whole selection as one list |
+| STRING | *Interaction Partners*: the 10 strongest partners of each gene, with evidence scores. *Functional Enrichment of Selection* | human, mouse, rat | partners: 50 genes per request; enrichment: the whole selection |
+| NCBI | *Gene Summaries*: NCBI Gene ID, official name, location, aliases, RefSeq summary. *GEO Data Sets*: up to 20 GEO series mentioning each gene | human, mouse, rat | one gene at a time, at most 3 requests a second |
+| Percellome | Toxicogenomics data from NIHS Japan | mouse, rat | **offline since 2025** |
+
+For a species-specific search, pick the species in the submenu. Use the symbol as that
+species writes it: *TP53* for human, *Trp53* for mouse, *Tp53* for rat. A symbol a database
+does not know gives no rows rather than an error.
+
+**InterMine.** Each mine has *Pathways* and *GO Annotations*. RatMine and ZebrafishMine have
+closed, so rat and zebrafish genes come from the Alliance of Genome Resources' AllianceMine.
+
+![Plugins › InterMine menu](doc/images/manual/08c-intermine-menu.png)
+![HumanMine pathways for TP53](doc/images/manual/08d-humanmine-results.png)
+
+**Enrichment** (g:Profiler and STRING) treats your selection as one gene list, so select the
+whole list first, for example by clicking the column header. The *Genes* column says which
+of your genes are in each term.
+
+![Plugins › g:Profiler menu](doc/images/manual/08e-gprofiler-menu.png)
+![g:Profiler enrichment of five genes](doc/images/manual/08f-gprofiler-results.png)
+
+**STRING** and **Ensembl** results for TP53 and EGFR:
+
+![STRING interaction partners](doc/images/manual/08g-string-partners.png)
+![Ensembl gene IDs and locations](doc/images/manual/08h-ensembl-results.png)
+
 **Percellome** (toxicogenomics data from NIHS Japan) is still installed, but the Percellome
 service has been **offline since 2025**. NIHS says it is down for a system update. Searches
-fail with a message saying so. See [Other data sources](#other-data-sources).
+fail with a message saying so.
+
+**Licences.** UniProt, STRING and Reactome data are CC BY 4.0, Ensembl, InterMine, g:Profiler
+and NCBI data are free to use. Cite the database when you publish results.
 
 </details>
 
@@ -349,16 +390,19 @@ with a TargetMine search.
 ## Other data sources
 
 <details>
-<summary>Which other databases could RONE search</summary>
+<summary>Which databases RONE searches, and which it doesn't</summary>
 
-[doc/DATA-SOURCES.md](doc/DATA-SOURCES.md) surveys databases that could become plugins, each
-checked live: HumanMine/MouseMine, Ensembl, g:Profiler, STRING, UniProt, NCBI E-utilities,
-WikiPathways, Enrichr, PANTHER and KEGG, ranked with their licences. The short version:
-**HumanMine/MouseMine** is the cheapest to add (same InterMine API as TargetMine), then
-**Ensembl** and **g:Profiler**. KEGG is not recommended because its API is for academic users only.
+[doc/DATA-SOURCES.md](doc/DATA-SOURCES.md) surveys the databases RONE could search, each
+checked live, with their licences. The six recommended ones (InterMine, Ensembl, UniProt,
+g:Profiler, STRING, NCBI) are now built in. KEGG is left out on purpose: its API is for
+academic users only. Enrichr and PANTHER are already Garuda gadgets, so RONE sends them lists
+instead.
 
-Every plugin's address can be changed without rebuilding, for a mirror or if a service moves:
-start RONE with `-Drone.reactome.url=…`, `-Drone.targetmine.url=…` or `-Drone.percellome.url=…`.
+Every plugin's address can be changed without rebuilding, for a mirror or if a service moves.
+Start RONE with one of these Java options: `-Drone.reactome.url=…`, `-Drone.targetmine.url=…`,
+`-Drone.percellome.url=…`, `-Drone.ensembl.url=…`, `-Drone.uniprot.url=…`,
+`-Drone.gprofiler.url=…`, `-Drone.string.url=…`, `-Drone.ncbi.url=…`, or
+`-Drone.intermine.<mine>.url=…` (for example `rone.intermine.humanmine.url`).
 
 </details>
 
@@ -370,7 +414,8 @@ start RONE with `-Drone.reactome.url=…`, `-Drone.targetmine.url=…` or `-Dron
 | Problem | What to do |
 |---|---|
 | *"Unable to connect to the Garuda Platform"* when sending | Start Garuda first. RONE talks to the Garuda core on `localhost:9000`. RONE also works without Garuda; only *to Garuda* and receiving data need it |
-| A search tab shows an error | Check your internet connection and that the service is up ([Reactome](https://reactome.org), [TargetMine](https://targetmine.mizuguchilab.org)). Percellome is offline |
+| A search tab shows an error | Check your internet connection and that the service is up. Percellome is offline. Run `./build.sh livecheck` (from source) to test every service at once |
+| A search gives no rows | The database doesn't know that symbol in that species. Check the case: *TP53* (human), *Trp53* (mouse), *Tp53* (rat) |
 | The Plugins menu says *No plugins installed* | The `plugins` folder must be next to `RONE-2.0.0.jar`. Run the self-test to see which plugins load |
 | `UnsupportedClassVersionError` | Java is older than 8. Install Java 8 or newer |
 | Data from a gadget has wrong or missing column names | Add an [import setting](#manual) for that gadget |
@@ -392,6 +437,7 @@ build.cmd               # Windows: the same
 ./build.sh quick        # gadget zip only, no tests
 ./build.sh screenshots  # regenerate the manual's screenshots
 ./build.sh run          # start the built RONE
+./build.sh livecheck    # run every plugin search against the live services
 ```
 
 The gadget is written to `rone-gadget/target/RONE-gadget-2.0.0.zip`, and unpacked in
