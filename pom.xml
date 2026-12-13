@@ -24,6 +24,12 @@
     <module>plugins/reactome-search</module>
     <module>plugins/targetmine-search</module>
     <module>plugins/percellome-search</module>
+    <module>plugins/intermine-search</module>
+    <module>plugins/ensembl-search</module>
+    <module>plugins/uniprot-search</module>
+    <module>plugins/gprofiler-search</module>
+    <module>plugins/string-search</module>
+    <module>plugins/ncbi-search</module>
     <module>rone-app</module>
     <module>rone-gadget</module>
   </modules>

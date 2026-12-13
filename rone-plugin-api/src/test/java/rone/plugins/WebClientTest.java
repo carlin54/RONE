@@ -50,6 +50,17 @@ class WebClientTest {
 			calls.incrementAndGet();
 			send(ex, 500, "text/plain", "broken");
 		});
+		server.createContext("/echo", ex -> {
+			calls.incrementAndGet();
+			lastAccept.set(ex.getRequestMethod() + " " + ex.getRequestHeaders().getFirst("Content-Type"));
+			byte[] in = readAll(ex.getRequestBody());
+			send(ex, 200, "application/json", new String(in, StandardCharsets.UTF_8));
+		});
+		server.createContext("/flakypost", ex -> {
+			int n = calls.incrementAndGet();
+			byte[] in = readAll(ex.getRequestBody());
+			send(ex, n < 2 ? 503 : 200, "text/plain", n < 2 ? "busy" : new String(in, StandardCharsets.UTF_8));
+		});
 		server.createContext("/latin1", ex -> send(ex, 200, "text/plain; charset=ISO-8859-1", "café"));
 		server.start();
 		base = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -62,6 +73,43 @@ class WebClientTest {
 		try (OutputStream out = ex.getResponseBody()) {
 			out.write(bytes);
 		}
+	}
+
+	private static byte[] readAll(java.io.InputStream in) throws IOException {
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		byte[] b = new byte[4096];
+		int n;
+		while ((n = in.read(b)) != -1) {
+			out.write(b, 0, n);
+		}
+		return out.toByteArray();
+	}
+
+	@Test
+	void postsABodyWithItsContentType() throws IOException {
+		WebClient.Response r = client().post(base + "/echo", "application/json", "{\"query\":[\"TP53\",\"μ\"]}",
+				"application/json");
+		assertThat(r.getBody()).isEqualTo("{\"query\":[\"TP53\",\"μ\"]}");
+		assertThat(lastAccept.get()).isEqualTo("POST application/json");
+	}
+
+	@Test
+	void postDefaultsToJsonAndAllowsAnEmptyBody() throws IOException {
+		assertThat(client().post(base + "/echo", null, null, null).getBody()).isEmpty();
+		assertThat(lastAccept.get()).isEqualTo("POST application/json");
+	}
+
+	@Test
+	void postIsRetriedWithTheSameBody() throws IOException {
+		assertThat(client().maxAttempts(3).post(base + "/flakypost", "text/plain", "again", null).getBody())
+				.isEqualTo("again");
+		assertThat(calls.get()).isEqualTo(2);
+	}
+
+	@Test
+	void getStillUsesGet() throws IOException {
+		client().get(base + "/echo", null);
+		assertThat(lastAccept.get()).startsWith("GET");
 	}
 
 	@AfterEach

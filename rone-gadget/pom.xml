@@ -40,6 +40,36 @@
       <artifactId>percellome-search</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>intermine-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>ensembl-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>uniprot-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>gprofiler-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>string-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>ncbi-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
   </dependencies>
 
   <build>

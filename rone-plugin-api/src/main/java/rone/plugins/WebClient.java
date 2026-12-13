@@ -124,10 +124,24 @@ public class WebClient {
 	 * @param accept the Accept header, e.g. {@code application/json}; may be null
 	 */
 	public Response get(String url, String accept) throws IOException {
+		return send("GET", url, accept, null, null);
+	}
+
+	/**
+	 * POSTs a body, such as JSON, to a URL. Retries like {@link #get}; only use it for
+	 * requests that are safe to repeat (look-ups, analyses), as every RONE plugin's are.
+	 *
+	 * @param contentType the body's type, e.g. {@code application/json}
+	 */
+	public Response post(String url, String contentType, String body, String accept) throws IOException {
+		return send("POST", url, accept, contentType, body == null ? "" : body);
+	}
+
+	private Response send(String method, String url, String accept, String contentType, String body) throws IOException {
 		IOException last = null;
 		for (int attempt = 1; attempt <= mMaxAttempts; attempt++) {
 			try {
-				Response response = getOnce(url, accept);
+				Response response = once(method, url, accept, contentType, body);
 				if (!isRetryable(response.getStatus()) || attempt == mMaxAttempts) {
 					return response;
 				}
@@ -155,9 +169,11 @@ public class WebClient {
 		}
 	}
 
-	private Response getOnce(String url, String accept) throws IOException {
+	private Response once(String method, String url, String accept, String contentType, String body)
+			throws IOException {
 		HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
 		try {
+			connection.setRequestMethod(method);
 			connection.setConnectTimeout(mConnectTimeoutMillis);
 			connection.setReadTimeout(mReadTimeoutMillis);
 			connection.setInstanceFollowRedirects(true);
@@ -165,10 +181,19 @@ public class WebClient {
 			if (accept != null) {
 				connection.setRequestProperty("Accept", accept);
 			}
+			if (body != null) {
+				byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+				connection.setDoOutput(true);
+				connection.setRequestProperty("Content-Type", contentType == null ? "application/json" : contentType);
+				connection.setFixedLengthStreamingMode(bytes.length);
+				try (java.io.OutputStream out = connection.getOutputStream()) {
+					out.write(bytes);
+				}
+			}
 			int status = connection.getResponseCode();
 			InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-			String body = stream == null ? "" : read(stream, charsetOf(connection.getContentType()));
-			return new Response(url, status, body);
+			String answer = stream == null ? "" : read(stream, charsetOf(connection.getContentType()));
+			return new Response(url, status, answer);
 		} finally {
 			connection.disconnect();
 		}

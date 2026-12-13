@@ -17,7 +17,10 @@
  */
 package rone.plugins;
 
+import java.util.function.Supplier;
+
 import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 
 import org.pf4j.ExtensionPoint;
 
@@ -42,5 +45,42 @@ public abstract class SearchExtension implements ExtensionPoint {
 
 	public final SearchCallback getCallback() {
 		return mSearchCallback;
+	}
+
+	/**
+	 * A menu item that runs a search on the selected cells: when clicked it takes the selection,
+	 * asks {@code factory} for a new {@link Search}, gives it the unique selected values and starts it.
+	 * Does nothing when nothing is selected.
+	 *
+	 * @param name the component name, {@code plugin:<id>:<action>}, used by tests
+	 */
+	protected final JMenuItem searchItem(String text, String name, Supplier<? extends Search> factory) {
+		JMenuItem item = new JMenuItem(text);
+		item.setName(name);
+		item.addActionListener(e -> {
+			SearchCallback callback = getCallback();
+			if (callback == null) {
+				return;
+			}
+			Selection selection = callback.getSelection();
+			if (selection == null || selection.isEmpty()) {
+				return;
+			}
+			Search search = factory.get();
+			search.setUniqueSearchRequests(selection.toObjectArray());
+			callback.startSearch(search);
+		});
+		return item;
+	}
+
+	/** A submenu with one {@link #searchItem} per species. */
+	protected final JMenu speciesMenu(String text, String name, java.util.function.Function<Species, ? extends Search> factory,
+			Species... species) {
+		JMenu menu = new JMenu(text);
+		menu.setName(name);
+		for (Species s : species) {
+			menu.add(searchItem(s.label(), name + ":" + s.name().toLowerCase(java.util.Locale.ROOT), () -> factory.apply(s)));
+		}
+		return menu;
 	}
 }

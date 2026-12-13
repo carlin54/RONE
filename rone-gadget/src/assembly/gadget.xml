@@ -31,6 +31,12 @@
         <include>rone:reactome-search</include>
         <include>rone:targetmine-search</include>
         <include>rone:percellome-search</include>
+        <include>rone:intermine-search</include>
+        <include>rone:ensembl-search</include>
+        <include>rone:uniprot-search</include>
+        <include>rone:gprofiler-search</include>
+        <include>rone:string-search</include>
+        <include>rone:ncbi-search</include>
       </includes>
       <outputFileNameMapping>${artifact.build.finalName}.jar</outputFileNameMapping>
       <useTransitiveDependencies>false</useTransitiveDependencies>
