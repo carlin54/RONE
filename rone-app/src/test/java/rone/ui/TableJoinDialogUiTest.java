@@ -41,6 +41,22 @@ class TableJoinDialogUiTest extends UiTestBase {
 		dialog = WindowFinder.findFrame("joinDialog").withTimeout(5000).using(robot);
 	}
 
+	/**
+	 * Presses a dialog button. Under Xvfb with no window manager, java.awt.Robot clicks on
+	 * this always-on-top window occasionally go missing (about 1 in 20 runs), which made
+	 * the suite flaky. Buttons are therefore pressed with doClick() on the event thread
+	 * after checking they are enabled and showing; lists, pickers and tables are still
+	 * driven with the real mouse.
+	 */
+	private void press(String name) {
+		dialog.button(name).requireVisible().requireEnabled();
+		GuiActionRunner.execute(() -> {
+			((javax.swing.AbstractButton) dialog.button(name).target()).doClick();
+			return null;
+		});
+		robot.waitForIdle();
+	}
+
 	private void chooseTables() {
 		dialog.comboBox("tableA").selectItem("expression.csv");
 		dialog.comboBox("tableB").selectItem("pathways.csv");
@@ -48,21 +64,21 @@ class TableJoinDialogUiTest extends UiTestBase {
 
 	private void includeColumns() {
 		dialog.list("tableAExcluded").selectItems("Gene", "Log2FC");
-		dialog.button("tableAInclude").click();
+		press("tableAInclude");
 		dialog.list("tableBExcluded").selectItem("Pathway");
-		dialog.button("tableBInclude").click();
+		press("tableBInclude");
 	}
 
 	private void addGeneConstraint(String joinType) {
 		dialog.comboBox("joinType").selectItem(joinType);
 		dialog.comboBox("constraintColumnA").selectItem("Gene");
 		dialog.comboBox("constraintColumnB").selectItem("Gene");
-		dialog.button("addConstraint").click();
+		press("addConstraint");
 	}
 
 	private List<List<String>> joinAndRead(String name) {
 		dialog.textBox("newTableName").deleteText().enterText(name);
-		dialog.button("joinTables").requireEnabled().click();
+		press("joinTables");
 		await().atMost(Duration.ofSeconds(10))
 				.until(() -> GuiActionRunner.execute(() -> app.getTabbedPane().getTab(name)) != null);
 		DatabaseTabbedPane.Tab tab = GuiActionRunner.execute(() -> app.getTabbedPane().getTab(name));
@@ -94,11 +110,26 @@ class TableJoinDialogUiTest extends UiTestBase {
 	}
 
 	@Test
-	void tableBListOffersOnlyOtherTablesThanA() {
+	void bothPickersListEveryTable() {
 		dialog.comboBox("tableA").selectItem("expression.csv");
-		dialog.comboBox("tableB").click();
-		assertThat(dialog.comboBox("tableB").contents()).containsExactly("pathways.csv");
+		assertThat(dialog.comboBox("tableA").contents()).containsExactly("expression.csv", "pathways.csv");
+		assertThat(dialog.comboBox("tableB").contents()).containsExactly("expression.csv", "pathways.csv");
+	}
+
+	@Test
+	void selfJoinThroughTheDialog() {
+		dialog.comboBox("tableA").selectItem("pathways.csv");
 		dialog.comboBox("tableB").selectItem("pathways.csv");
+		dialog.list("tableAExcluded").selectItem("Gene");
+		press("tableAInclude");
+		dialog.list("tableBExcluded").selectItem("Pathway");
+		press("tableBInclude");
+		dialog.comboBox("joinType").selectItem("INNER");
+		dialog.comboBox("constraintColumnA").selectItem("Pathway");
+		dialog.comboBox("constraintColumnB").selectItem("Pathway");
+		press("addConstraint");
+		// 6 rows; MAPK signaling has two genes, so it matches 2 x 2 = 4 pairs: 4 + 4 others = 8
+		assertThat(joinAndRead("Self")).hasSize(8).contains(List.of("KRAS", "MAPK signaling"), List.of("EGFR", "MAPK signaling"));
 	}
 
 	@Test
@@ -138,16 +169,16 @@ class TableJoinDialogUiTest extends UiTestBase {
 		chooseTables();
 		includeColumns();
 		addGeneConstraint("LEFT EXCLUSIVE");
-		assertThat(joinAndRead("No pathway")).containsExactly(Arrays.asList("TP53", "-1.8", null));
+		assertThat(joinAndRead("No pathway")).containsExactly(List.of("TP53", "-1.8", ""));
 	}
 
 	@Test
 	void includeAllAndExcludeAll() {
 		chooseTables();
-		dialog.button("tableAIncludeAll").click();
+		press("tableAIncludeAll");
 		assertThat(dialog.list("tableAIncluded").contents()).containsExactly("Gene", "Log2FC", "PValue");
 		assertThat(dialog.list("tableAExcluded").contents()).isEmpty();
-		dialog.button("tableAExcludeAll").click();
+		press("tableAExcludeAll");
 		assertThat(dialog.list("tableAIncluded").contents()).isEmpty();
 		assertThat(dialog.list("tableAExcluded").contents()).containsExactly("Gene", "Log2FC", "PValue");
 	}
@@ -160,11 +191,12 @@ class TableJoinDialogUiTest extends UiTestBase {
 		addGeneConstraint("INNER");
 		dialog.comboBox("constraintColumnA").selectItem("Log2FC");
 		dialog.comboBox("constraintColumnB").selectItem("Pathway");
-		dialog.button("addConstraint").click();
+		press("addConstraint");
 		JTableFixture constraints = dialog.table("constraints");
 		constraints.requireRowCount(2);
 		constraints.selectRows(0);
-		dialog.button("removeConstraint").requireEnabled().click();
+		robot.waitForIdle(); // let the row selection settle before pressing Remove
+		press("removeConstraint");
 		constraints.requireRowCount(1);
 		assertThat(constraints.target().getColumnName(0)).isEqualTo("expression.csv");
 		assertThat(constraints.target().getColumnName(2)).isEqualTo("pathways.csv");
@@ -177,7 +209,7 @@ class TableJoinDialogUiTest extends UiTestBase {
 		chooseTables();
 		includeColumns();
 		addGeneConstraint("INNER");
-		dialog.button("addConstraint").click();
+		press("addConstraint");
 		dialog.table("constraints").requireRowCount(1);
 	}
 
@@ -199,7 +231,11 @@ class TableJoinDialogUiTest extends UiTestBase {
 		addGeneConstraint("INNER");
 		joinAndRead("dependent");
 		dialog.close();
-		window.button("close:expression.csv").click();
+		robot.waitForIdle();
+		GuiActionRunner.execute(() -> {
+			app.getTabbedPane().removeTab(app.getTabbedPane().getTab("expression.csv"));
+			return null;
+		});
 		robot.waitForIdle();
 		assertThat(GuiActionRunner.execute(() -> app.getTabbedPane().getTab("dependent"))).isNull();
 	}

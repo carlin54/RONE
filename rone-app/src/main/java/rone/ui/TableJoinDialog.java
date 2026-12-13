@@ -124,6 +124,18 @@ public final class TableJoinDialog extends JFrame  {
 		this.setVisible(false);
 	}
 
+	/** The constraint list is changed only with the Add and Remove buttons, never by typing. */
+	private static DefaultTableModel readOnlyModel(Object[] columnNames) {
+		return new DefaultTableModel(columnNames, 0) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isCellEditable(int row, int column) {
+				return false;
+			}
+		};
+	}
+
 	/** Really disposes the window (on application exit). */
 	public void destroy() {
 		super.dispose();
@@ -463,7 +475,10 @@ public final class TableJoinDialog extends JFrame  {
 		
 		this.mDatabaseTabbedPane = pane;
 		
-		this.setSize(480, 720);
+		// Size to the content so nothing is cut off with larger fonts or other look-and-feels.
+		pack();
+		setMinimumSize(getSize());
+		setSize(Math.max(getWidth(), 480), Math.max(getHeight(), 720));
 		
 		setIcon();
 		setName("joinDialog");
@@ -534,7 +549,9 @@ public final class TableJoinDialog extends JFrame  {
 		}
 		
 		private boolean shouldSkipExclude(JComboBox<String> exclude) {
-			return exclude.getSelectedIndex() == -1;
+			// Both pickers always list every table. Hiding table A from picker B made the
+			// list change under the mouse, and a table can be joined with itself.
+			return true;
 		}
 		
 		private ArrayList<String> getTableIdentifiers(){
@@ -574,12 +591,27 @@ public final class TableJoinDialog extends JFrame  {
 			return generatedModel;
 		}
 		
+		private boolean sameItems(ListModel<String> a, ListModel<String> b) {
+			if (a.getSize() != b.getSize()) {
+				return false;
+			}
+			for (int i = 0; i < a.getSize(); i++) {
+				if (!java.util.Objects.equals(a.getElementAt(i), b.getElementAt(i))) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		private boolean hasSelection(JComboBox<String> comboBox) {
 			return comboBox.getSelectedIndex() != -1;
 		}
 		
 		public void processChoice(JComboBox<String> choiceUpdate, JComboBox<String> choiceExclude) {
 			DefaultComboBoxModel<String> updateModel = generateModel(choiceExclude);
+			if (sameItems(choiceUpdate.getModel(), updateModel)) {
+				return; // nothing changed; rebuilding would only disturb the current selection
+			}
 			boolean hadSelection = hasSelection(choiceUpdate);
 			Object selectedItem =  choiceUpdate.getSelectedItem();
 			// Rebuilding the list re-fires selection events; without this guard the
@@ -1011,12 +1043,12 @@ public final class TableJoinDialog extends JFrame  {
 		public void actionPerformed(ActionEvent arg0) {
 				
 			if(!hasTableModel()) {
-				DefaultTableModel dtm = new DefaultTableModel(new Object[0][0], getColumnNames());
+				DefaultTableModel dtm = readOnlyModel(getColumnNames());
 				tableJoinConstraints.setModel(dtm);
 			}
 			
 			TableModel oldTableModel = tableJoinConstraints.getModel();
-			DefaultTableModel newTableModel = new DefaultTableModel(new Object[0][0], getColumnNames());
+			DefaultTableModel newTableModel = readOnlyModel(getColumnNames());
 			
 			
 			
@@ -1318,7 +1350,7 @@ public final class TableJoinDialog extends JFrame  {
 			for (int iCol = 0; iCol < columnNames.length; iCol++) {
 				columnNames[iCol] = oldTableModel.getColumnName(iCol);
 			}
-			DefaultTableModel newTableModel = new DefaultTableModel(columnNames, 0);
+			DefaultTableModel newTableModel = readOnlyModel(columnNames);
 			for (int iRow = 0; iRow < oldTableModel.getRowCount(); iRow++) {
 				int modelRow = iRow;
 				if (!contains(tableJoinConstraints.convertRowIndexToView(modelRow), rows)) {
@@ -1516,7 +1548,7 @@ public final class TableJoinDialog extends JFrame  {
 		// Stage 4
 		Database.Join.Type[] joinTypes = Database.Join.Type.values();
 		for(Database.Join.Type value : joinTypes) {
-			String key = value.toString();
+			String key = value.name().replace('_', ' ');
 			JOIN_TO_SQL.put(key, value);
 			choiceJoinOperationJoinType.addItem(key);
 		}

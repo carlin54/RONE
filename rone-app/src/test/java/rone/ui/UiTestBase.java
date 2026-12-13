@@ -46,8 +46,8 @@ abstract class UiTestBase {
 	@BeforeEach
 	void openWindow() throws Exception {
 		robot = BasicRobot.robotWithNewAwtHierarchy();
-		robot.settings().delayBetweenEvents(10);
-		robot.settings().eventPostingDelay(20);
+		robot.settings().delayBetweenEvents(50);
+		robot.settings().eventPostingDelay(60);
 		database = Database.createInMemory();
 		app = GuiActionRunner.execute(() -> new MainWindow(options()));
 		window = new FrameFixture(robot, app.getFrame());
