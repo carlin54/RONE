@@ -76,7 +76,7 @@ class ManualScreenshots extends UiTestBase {
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
 		}
-		return super.options().loadPlugins(true).connectToGaruda(true);
+		return super.options().loadPlugins(true).connectToGaruda(true).showWelcome(true);
 	}
 
 	private void startStubServer() throws IOException {
@@ -187,6 +187,22 @@ class ManualScreenshots extends UiTestBase {
 		GuiActionRunner.execute(() -> app.getFrame().setLocation(0, 0));
 		window.resizeTo(new java.awt.Dimension(1120, 600));
 		shoot("01-main-window");
+
+		// The welcome prompt shown when RONE starts, and the Help menu.
+		GuiActionRunner.execute(() -> javax.swing.SwingUtilities.invokeLater(app::showWelcomeIfWanted));
+		org.assertj.swing.fixture.JOptionPaneFixture welcome = window.optionPane();
+		javax.swing.JOptionPane welcomePane = welcome.target();
+		GuiActionRunner.execute(() -> welcomePane.getTopLevelAncestor().setLocation(200, 120));
+		shoot("01a-welcome", javax.swing.SwingUtilities.getWindowAncestor(welcomePane));
+		welcome.button(org.assertj.swing.core.matcher.JButtonMatcher.withText("Close")).click();
+		window.menuItem("menuHelp").click();
+		shoot("01b-help-menu");
+		window.menuItem("menuHelpAbout").click();
+		org.assertj.swing.fixture.JOptionPaneFixture about = window.optionPane();
+		javax.swing.JOptionPane aboutPane = about.target();
+		GuiActionRunner.execute(() -> aboutPane.getTopLevelAncestor().setLocation(200, 120));
+		shoot("01c-about", javax.swing.SwingUtilities.getWindowAncestor(aboutPane));
+		about.button(org.assertj.swing.core.matcher.JButtonMatcher.withText("Close")).click();
 
 		// Import a CSV through the menu.
 		Path examples = Files.createDirectories(home.resolve("examples"));

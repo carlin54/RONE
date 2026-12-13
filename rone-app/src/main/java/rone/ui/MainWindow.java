@@ -102,6 +102,9 @@ public final class MainWindow implements GarudaHandler.Listener {
 		boolean mConnectToGaruda = true;
 		boolean mLoadPlugins = true;
 		boolean mExitOnClose = true;
+		boolean mShowWelcome = true;
+		java.nio.file.Path mSettingsFile = HelpDialogs.defaultSettingsFile();
+		HelpDialogs.Browser mBrowser = HelpDialogs.SYSTEM_BROWSER;
 
 		public Options paths(AppPaths paths) {
 			mPaths = Objects.requireNonNull(paths);
@@ -127,6 +130,23 @@ public final class MainWindow implements GarudaHandler.Listener {
 			mExitOnClose = exit;
 			return this;
 		}
+
+		/** Show the welcome prompt at start-up (unless the user turned it off). */
+		public Options showWelcome(boolean show) {
+			mShowWelcome = show;
+			return this;
+		}
+
+		/** Where RONE's own preferences are kept (default {@code ~/.rone/settings.properties}). */
+		public Options settingsFile(java.nio.file.Path file) {
+			mSettingsFile = Objects.requireNonNull(file);
+			return this;
+		}
+
+		Options browser(HelpDialogs.Browser browser) {
+			mBrowser = Objects.requireNonNull(browser);
+			return this;
+		}
 	}
 
 	static final String TABBED_PANE_NAME = "TABBED_PANE";
@@ -136,6 +156,7 @@ public final class MainWindow implements GarudaHandler.Listener {
 	private final DatabaseTabbedPane mDatabaseTabbedPane;
 	private final JMenuBar mMenuBar;
 	private JMenu mnPlugins;
+	private JMenu mnHelp;
 	private TableJoinDialog mTableJoinDialog;
 	private PluginManager mPluginManager;
 	private volatile GarudaHandler mGarudaHandler;
@@ -189,6 +210,8 @@ public final class MainWindow implements GarudaHandler.Listener {
 			try {
 				MainWindow window = new MainWindow();
 				window.getFrame().setVisible(true);
+				// After the window is up, so Garuda sees RONE as started and data sent in meanwhile is queued.
+				EventQueue.invokeLater(window::showWelcomeIfWanted);
 			} catch (Exception exception) {
 				showError(exception);
 			}
@@ -240,6 +263,16 @@ public final class MainWindow implements GarudaHandler.Listener {
 		JMenu mnTable = menu("Table", "menuTable");
 		menuBar.add(mnTable);
 		mnTable.add(item(new Action("Join Table", this::showJoinDialog), "menuJoinTable"));
+
+		mnHelp = menu("Help", "menuHelp");
+		mnHelp.add(item(new Action("User Manual", () -> HelpDialogs.showManual(mMainWindowJFrame, mOptions.mBrowser)),
+				"menuHelpManual"));
+		mnHelp.add(item(new Action("Welcome Screen", () -> HelpDialogs.showWelcome(mMainWindowJFrame,
+				mOptions.mBrowser, mOptions.mSettingsFile)), "menuHelpWelcome"));
+		mnHelp.addSeparator();
+		mnHelp.add(item(new Action("About RONE", () -> HelpDialogs.showAbout(mMainWindowJFrame, mOptions.mBrowser)),
+				"menuHelpAbout"));
+		menuBar.add(mnHelp);
 
 		return menuBar;
 	}
@@ -299,6 +332,13 @@ public final class MainWindow implements GarudaHandler.Listener {
 		}
 	}
 
+	/** Shows the welcome prompt, unless the options or the user's "Don't show this again" say not to. */
+	public void showWelcomeIfWanted() {
+		if (mOptions.mShowWelcome && HelpDialogs.welcomeWanted(mOptions.mSettingsFile)) {
+			HelpDialogs.showWelcome(mMainWindowJFrame, mOptions.mBrowser, mOptions.mSettingsFile);
+		}
+	}
+
 	/** Loads the plugins from the plugins folder and rebuilds the Plugins menu. */
 	public void reloadPlugins() {
 		if (mPluginManager != null) {
@@ -309,7 +349,9 @@ public final class MainWindow implements GarudaHandler.Listener {
 			mMenuBar.remove(mnPlugins);
 		}
 		mnPlugins = menu("Plugins", "menuPlugins");
-		mMenuBar.add(mnPlugins);
+		// Plugins goes before Help, which stays the last menu.
+		int helpIndex = mnHelp == null ? -1 : java.util.Arrays.asList(mMenuBar.getComponents()).indexOf(mnHelp);
+		mMenuBar.add(mnPlugins, helpIndex);
 
 		if (mOptions.mLoadPlugins) {
 			mPluginManager = new DefaultPluginManager(mOptions.mPaths.pluginsDir());

@@ -16,7 +16,10 @@ You need:
 | A1 | Close Garuda. Make sure `<Garuda>\gadgets\11136dd6-baa0-49c0-9c1e-d2bec673eec6` does not exist; if it does, move it out of `gadgets\` | Garuda's gadget list has no RONE | |
 | A2 | Start Garuda. Open the **Gadget Installer** and install `RONE-gadget-2.0.0.zip` | The installer reports success. The folder `gadgets\11136dd6-…` now holds `RONE-2.0.0.jar`, `plugins\` (3 jars), `config.txt`, `gadget_config.xml`, `icons\` and `snapshots\`, with no extra subfolder | |
 | A3 | On the Dashboard, search for "RONE" and click it | It shows the RONE icon. The details read: Category *Database, Pathways*, Provider *Sony CSL*, and the 2.0 description. The preview shows the new screenshots | |
-| A4 | Double-click RONE | The RONE window opens, titled "RONE", with the *File*, *Table* and *Plugins* menus. No error appears | |
+| A4 | Double-click RONE | The RONE window opens, titled "RONE", with the *File*, *Table*, *Plugins* and *Help* menus. A welcome prompt shows the version (2.0.0), the author (Carlin R. Connell) and the manual link. No error appears | |
+| A4a | In the welcome prompt, click **Open Manual** | The README opens in the web browser | |
+| A4b | Close RONE, start it again from the Dashboard, tick **Don't show this again**, click **Close**. Restart RONE | The welcome does not appear. *Help › Welcome Screen* still shows it | |
+| A4c | *Help › About RONE*, then *Help › User Manual* | About shows the version, author, licence and project page. User Manual asks before opening the browser | |
 | A5 | Open *Plugins* | It lists *Percellome*, *TargetMine* and *Reactome* | |
 
 ## B. Tables

@@ -6,6 +6,7 @@ A rebuild of RONE for handing over to the Garuda maintainers. The look and the w
 the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 
 ### Added
+- **Welcome screen and Help menu.** A welcome prompt at start-up (with *Don't show this again*) names the author and links to the manual on GitHub. *Help* has *User Manual*, *Welcome Screen* and *About RONE*. A browser opens only after you press a button.
 - **TargetMine *with Human Gene Symbols*.** A plain TargetMine lookup matches the symbol in every organism (TP53 also returns rat *Tp53*). The new item limits results to human genes.
 - **Self-test.** `java -cp RONE-2.0.0.jar rone.app.SelfTest` checks Java, the GarudaSDK, `config.txt`, the plugins and the database without opening a window.
 - **One-command build.** `build.sh` / `build.cmd`, with a Maven wrapper, produce the installable gadget zip.

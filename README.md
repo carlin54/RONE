@@ -82,6 +82,25 @@ and TargetMine, recorded on 2026-12-13 ([doc/live-fixtures](doc/live-fixtures/RE
 Windows draws a title bar around each window; the pictures leave it out.
 
 <details>
+<summary>Welcome screen and Help menu</summary>
+
+When RONE starts it shows a short welcome, with the author and a link to this manual. Tick
+**Don't show this again** to skip it in future. That choice is saved in
+`~/.rone/settings.properties` (on Windows, `C:\Users\<you>\.rone\`).
+
+![The welcome screen](doc/images/manual/01a-welcome.png)
+
+The **Help** menu has:
+- **User Manual**: asks, then opens this page in your web browser. **Copy Link** copies the address instead.
+- **Welcome Screen**: shows the welcome again.
+- **About RONE**: the version, author, licence and project page.
+
+![Help menu](doc/images/manual/01b-help-menu.png)
+![About RONE](doc/images/manual/01c-about.png)
+
+</details>
+
+<details>
 <summary>How to import a file</summary>
 
 RONE reads comma-separated (`.csv`) and tab-delimited text. The first row gives the column names.

@@ -36,6 +36,8 @@ abstract class UiTestBase {
 	protected FrameFixture window;
 	protected MainWindow app;
 	protected Database database;
+	/** Web addresses the app asked to open; no real browser is started in tests. */
+	protected final java.util.List<java.net.URI> opened = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	@BeforeAll
 	static void needsDisplay() {
@@ -60,7 +62,10 @@ abstract class UiTestBase {
 				.database(database)
 				.connectToGaruda(false)
 				.loadPlugins(false)
-				.exitOnClose(false);
+				.exitOnClose(false)
+				.showWelcome(false)
+				.settingsFile(home.resolve("settings.properties"))
+				.browser(uri -> opened.add(uri));
 	}
 
 	@AfterEach
