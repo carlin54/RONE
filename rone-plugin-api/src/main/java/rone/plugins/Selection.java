@@ -18,82 +18,78 @@
 package rone.plugins;
 
 import java.util.ArrayList;
+import java.util.List;
 
+/** The cells selected in RONE's active tab: column names plus rows. */
 public class Selection {
-	
-	private ArrayList<Object[]> mSelected;
-	private String[] mColumns;
-	
-	public Selection(String[] columns, ArrayList<Object[]> selection){
-		mSelected = selection;
-		mColumns = columns;
+
+	private final ArrayList<Object[]> mSelected;
+	private final String[] mColumns;
+
+	public Selection(String[] columns, List<Object[]> selection) {
+		mColumns = columns == null ? new String[0] : columns.clone();
+		mSelected = selection == null ? new ArrayList<>() : new ArrayList<>(selection);
 	}
-	
-	public ArrayList<Object[]> getSelected() { 
-		return mSelected; 
+
+	public ArrayList<Object[]> getSelected() {
+		return mSelected;
 	}
-	
-	public String[] getColumns() { 
-		return mColumns;
+
+	public String[] getColumns() {
+		return mColumns.clone();
 	}
-	
+
+	/** Every cell, row by row, as text. Empty cells become {@code ""}. */
 	public String[] toStringArray() {
-		ArrayList<String> cellsAsString = new ArrayList<String>();
-		for(int i = 0; i < mSelected.size(); i++) {
-			Object[] row = mSelected.get(i);
-			for(int j = 0; j < row.length; j++) {
-				String cell = row[j].toString();
-				cellsAsString.add(cell);
+		List<String> cells = new ArrayList<>();
+		for (Object[] row : mSelected) {
+			for (Object cell : row) {
+				cells.add(cell == null ? "" : cell.toString());
 			}
 		}
-		
-		String[] output = new String[cellsAsString.size()];
-		for(int i = 0; i < output.length; i++) {
-			output[i] = cellsAsString.get(i);
-		}
-		return output;
+		return cells.toArray(new String[0]);
 	}
-	
-	public Object[] toObjectArray(){
-		ArrayList<Object> cells = new ArrayList<Object>();
-		for(int i = 0; i < mSelected.size(); i++) {
-			Object[] row = mSelected.get(i);
-			for(int j = 0; j < row.length; j++) {
-				Object cell = row[j];
+
+	/** Every cell, row by row. */
+	public Object[] toObjectArray() {
+		List<Object> cells = new ArrayList<>();
+		for (Object[] row : mSelected) {
+			for (Object cell : row) {
 				cells.add(cell);
 			}
 		}
 		return cells.toArray();
 	}
-	
-	public ArrayList<Object[]> getRows(int begin, int end) {
-		ArrayList<Object[]> segment = new ArrayList<Object[]>();
-		int len = mSelected.size();
-		int min = len > end ? end : len;
-		
-		for(int i = begin; i < min; i++) {
-			Object[] row = mSelected.get(i);
-			segment.add(row);
+
+	/** Every cell of one column (by its position in the selection). */
+	public Object[] getColumn(int colIndex) {
+		Object[] column = new Object[mSelected.size()];
+		for (int i = 0; i < column.length; i++) {
+			column[i] = mSelected.get(i)[colIndex];
 		}
-		
-		return segment;
+		return column;
 	}
-	
+
+	/** Rows {@code begin} (inclusive) to {@code end} (exclusive), clipped to the selection. */
+	public ArrayList<Object[]> getRows(int begin, int end) {
+		int from = Math.max(0, begin);
+		int to = Math.min(mSelected.size(), end);
+		return from >= to ? new ArrayList<>() : new ArrayList<>(mSelected.subList(from, to));
+	}
+
 	public Object getCell(int rowIndex, int colIndex) {
-		Object[] row = mSelected.get(rowIndex);
-		return row[colIndex];
+		return mSelected.get(rowIndex)[colIndex];
 	}
-	
+
 	public int numRows() {
 		return mSelected.size();
 	}
-	
+
 	public int numCols() {
-		return this.mColumns.length;
+		return mColumns.length;
 	}
-	
+
 	public boolean isEmpty() {
 		return mSelected.isEmpty();
 	}
-	
 }

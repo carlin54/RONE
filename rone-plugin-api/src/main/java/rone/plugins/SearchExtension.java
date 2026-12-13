@@ -21,18 +21,26 @@ import javax.swing.JMenu;
 
 import org.pf4j.ExtensionPoint;
 
+/**
+ * The extension point RONE plugins implement. RONE adds the menu returned by
+ * {@link #getMenu()} under its Plugins menu. When the user picks a menu item, the plugin
+ * reads the selected cells with {@code getCallback().getSelection()}, builds a
+ * {@link Search}, and starts it with {@code getCallback().startSearch(search)}. RONE runs
+ * the search in the background and shows the results in a new tab.
+ */
 public abstract class SearchExtension implements ExtensionPoint {
-	
+
 	private SearchCallback mSearchCallback;
-	
+
+	/** The plugin's menu, or {@code null} to add nothing. */
 	public abstract JMenu getMenu();
-	
-	final public void setSearchCallback(SearchCallback searchCallback) {
+
+	/** Called by RONE before {@link #getMenu()}. */
+	public final void setSearchCallback(SearchCallback searchCallback) {
 		mSearchCallback = searchCallback;
 	}
-	
-	final public SearchCallback getCallback() {
+
+	public final SearchCallback getCallback() {
 		return mSearchCallback;
 	}
-	
 }

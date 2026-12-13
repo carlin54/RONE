@@ -11,449 +11,445 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package rone.filemanager;
 
-import java.net.InetAddress;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedList;
-import java.util.Stack;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
-import org.apache.derby.drda.NetworkServerControl;
+/**
+ * An in-memory SQL database (HSQLDB) that backs every table shown in RONE.
+ *
+ * <p>Each tab in the UI owns one {@link Table}. Joins between tabs are run as SQL
+ * {@code JOIN} queries and their results stored as a new {@link Table}.
+ *
+ * <p>All cell values are stored as text. Table and column names given by the user are
+ * never placed in SQL directly: they are reduced to safe identifiers (see
+ * {@link #makeNameSafe(String)}) and always double-quoted.
+ *
+ * <p>The application uses one shared instance ({@link #getInstance()}). Tests can create
+ * isolated instances with {@link #createInMemory()}.
+ */
+public final class Database implements AutoCloseable {
 
-public class Database {
-	
-	private static Database single_instance = null;
-	
-	private static Object mutex = new Object();
-	
-	private Database() throws Exception {
-		this.mDatabaseName = "Singleton"; 
-		this.mServer = new NetworkServerControl(InetAddress.getByName("localhost"), SERVER_PORT);
-		this.mServer.start(null);
-	
-	
-		String connectionString = "jdbc:derby:memory:" + mDatabaseName + ";create=true;";
-		this.mConnection = DriverManager.getConnection(connectionString);
-		
-		this.mTableNames = new ArrayList<String>();
+	/** Column type used for every cell. HSQLDB stores in-memory strings without padding. */
+	static final String COLUMN_TYPE = "VARCHAR(1048576)";
+
+	private static Database sharedInstance;
+
+	private final String mDatabaseName;
+	private final Connection mConnection;
+	/** Table names in use, upper-cased so that uniqueness is case-insensitive. */
+	private final Set<String> mTableNames = new HashSet<>();
+	private boolean mClosed;
+
+	private Database(String databaseName) throws SQLException {
+		this.mDatabaseName = databaseName;
+		this.mConnection = DriverManager.getConnection("jdbc:hsqldb:mem:" + databaseName, "SA", "");
 	}
-	
-	
-	
-	public synchronized static Database getInstance() {
-		
-		Database result = single_instance;
-		if (result == null) {
-			synchronized (mutex) {
-				result = single_instance;
-				if (result == null) {
-					try {
-						single_instance = result = new Database();
-					} catch (Exception e) {
-						e.printStackTrace();
-					}
+
+	/**
+	 * Returns the database shared by the whole application, creating it on first use.
+	 *
+	 * @throws IllegalStateException if the in-memory database cannot be created
+	 */
+	public static synchronized Database getInstance() {
+		if (sharedInstance == null || sharedInstance.isClosed()) {
+			try {
+				sharedInstance = createInMemory();
+			} catch (SQLException e) {
+				throw new IllegalStateException("Could not create the in-memory database", e);
+			}
+		}
+		return sharedInstance;
+	}
+
+	/** Creates a new, empty, independent in-memory database. */
+	public static Database createInMemory() throws SQLException {
+		return new Database("rone-" + UUID.randomUUID());
+	}
+
+	public String getDatabaseName() {
+		return mDatabaseName;
+	}
+
+	public synchronized boolean isClosed() {
+		return mClosed;
+	}
+
+	/** Shuts the in-memory database down and frees its memory. Safe to call twice. */
+	@Override
+	public synchronized void close() throws SQLException {
+		if (mClosed) {
+			return;
+		}
+		mClosed = true;
+		try (Statement statement = mConnection.createStatement()) {
+			statement.execute("SHUTDOWN");
+		} finally {
+			mConnection.close();
+			mTableNames.clear();
+		}
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Names
+	// ---------------------------------------------------------------------------------
+
+	/**
+	 * Reduces any text to a safe SQL identifier: letters, digits and underscores only,
+	 * never empty, never starting with a digit.
+	 *
+	 * <pre>
+	 * "Gene Symbol"  -&gt; "Gene_Symbol"
+	 * "MA Score (%)" -&gt; "MA_Score"
+	 * "123.csv"      -&gt; "T_123_csv"
+	 * ""             -&gt; "T"
+	 * </pre>
+	 */
+	public static String makeNameSafe(String str) {
+		String name = str == null ? "" : str;
+		name = name.replaceAll("[^A-Za-z0-9]+", "_");
+		name = name.replaceAll("^_+", "").replaceAll("_+$", "");
+		if (name.isEmpty()) {
+			return "T";
+		}
+		if (Character.isDigit(name.charAt(0))) {
+			name = "T_" + name;
+		}
+		return name;
+	}
+
+	/** Wraps an identifier in double quotes, doubling any embedded quote. */
+	public static String quote(String identifier) {
+		return '"' + identifier.replace("\"", "\"\"") + '"';
+	}
+
+	private static boolean isQuoted(String identifier) {
+		return identifier.length() >= 2 && identifier.charAt(0) == '"'
+				&& identifier.charAt(identifier.length() - 1) == '"';
+	}
+
+	/** Returns a name, based on {@code tableName}, that no table in this database uses. */
+	public synchronized String makeUniqueTableName(String tableName) {
+		if (isUniqueTableName(tableName)) {
+			return tableName;
+		}
+		int i = 0;
+		while (!isUniqueTableName(tableName + "_" + i)) {
+			i++;
+		}
+		return tableName + "_" + i;
+	}
+
+	public synchronized boolean isUniqueTableName(String tableName) {
+		return !mTableNames.contains(tableName.toUpperCase(Locale.ROOT));
+	}
+
+	public String makeTableNameSafe(String str) {
+		return makeUniqueTableName(makeNameSafe(str));
+	}
+
+	/**
+	 * Makes column names unique, ignoring case. The first use of a name is kept; later
+	 * duplicates get {@code _2}, {@code _3} and so on, skipping names already taken.
+	 */
+	public static String[] makeColumnIdentifiersUnique(String[] columnNames) {
+		String[] unique = new String[columnNames.length];
+		Set<String> used = new HashSet<>();
+		for (int i = 0; i < columnNames.length; i++) {
+			String name = columnNames[i];
+			if (used.add(name.toUpperCase(Locale.ROOT))) {
+				unique[i] = name;
+				continue;
+			}
+			int suffix = 2;
+			while (!used.add((name + "_" + suffix).toUpperCase(Locale.ROOT))) {
+				suffix++;
+			}
+			unique[i] = name + "_" + suffix;
+		}
+		return unique;
+	}
+
+	/** Safe, unique, quoted SQL identifiers for the given column names. */
+	public static String[] makeColumnIdentifiersSafe(String[] columnNames) {
+		String[] safe = new String[columnNames.length];
+		for (int i = 0; i < columnNames.length; i++) {
+			safe[i] = makeNameSafe(columnNames[i]);
+		}
+		safe = makeColumnIdentifiersUnique(safe);
+		for (int i = 0; i < safe.length; i++) {
+			safe[i] = quote(safe[i]);
+		}
+		return safe;
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Tables
+	// ---------------------------------------------------------------------------------
+
+	/**
+	 * Builds the {@code CREATE TABLE} statement. {@code tableName} and {@code columnNames}
+	 * must already be safe; column names may already be quoted.
+	 */
+	public static String generateCreateTableSQL(String tableName, String[] columnNames, int[] primaryKeys) {
+		if (columnNames.length == 0) {
+			throw new IllegalArgumentException("A table needs at least one column");
+		}
+		StringBuilder sql = new StringBuilder("CREATE TABLE ").append(quote(tableName)).append(" (");
+		for (int i = 0; i < columnNames.length; i++) {
+			if (i > 0) {
+				sql.append(", ");
+			}
+			sql.append(quoteIfNeeded(columnNames[i])).append(' ').append(COLUMN_TYPE);
+		}
+		if (primaryKeys != null && primaryKeys.length > 0) {
+			sql.append(", PRIMARY KEY (");
+			for (int i = 0; i < primaryKeys.length; i++) {
+				if (i > 0) {
+					sql.append(", ");
 				}
+				sql.append(quoteIfNeeded(columnNames[primaryKeys[i]]));
+			}
+			sql.append(')');
+		}
+		return sql.append(')').toString();
+	}
+
+	private static String quoteIfNeeded(String identifier) {
+		return isQuoted(identifier) ? identifier : quote(identifier);
+	}
+
+	/** Creates an empty table. Same as {@link #createTable(String, String[], int[])} with no keys. */
+	public Table createTable(String tableName, String[] columnNames) throws SQLException {
+		return createTable(tableName, columnNames, null);
+	}
+
+	/**
+	 * Creates an empty table. The table and column names are made safe and unique first,
+	 * so any text may be passed in.
+	 */
+	public synchronized Table createTable(String tableName, String[] columnNames, int[] primaryKeys) throws SQLException {
+		Objects.requireNonNull(columnNames, "columnNames");
+		checkOpen();
+		String safeTableName = makeTableNameSafe(tableName);
+		String[] safeColumnIdentifiers = makeColumnIdentifiersSafe(columnNames);
+		String sql = generateCreateTableSQL(safeTableName, safeColumnIdentifiers, primaryKeys);
+		try (Statement statement = mConnection.createStatement()) {
+			statement.execute(sql);
+		}
+		mTableNames.add(safeTableName.toUpperCase(Locale.ROOT));
+		return new Table(this, safeTableName, safeColumnIdentifiers);
+	}
+
+	/** Drops a table. Does nothing if it was already removed. */
+	public synchronized void removeTable(Table table) throws SQLException {
+		if (table == null || !table.existsInDatabase() || table.mDatabase != this) {
+			return;
+		}
+		if (!mClosed) {
+			try (Statement statement = mConnection.createStatement()) {
+				statement.executeUpdate("DROP TABLE " + quote(table.getName()));
 			}
 		}
-		return result;
-		
+		mTableNames.remove(table.getName().toUpperCase(Locale.ROOT));
+		table.mExistsInDatabase = false;
 	}
-	
-	private static Integer SERVER_PORT = 1528;
-	private NetworkServerControl mServer;
-	private Connection mConnection; 
-	
-	
-	private synchronized static NetworkServerControl getNetworkServerControl(){
-		return getInstance().mServer;
+
+	/** Number of tables currently in the database. */
+	public synchronized int getTableCount() {
+		return mTableNames.size();
 	}
-	
-	private synchronized static Connection getConnection(){
-		return getInstance().mConnection;
-	}
-	
-	
-	private String mDatabaseName;
-	
-	ArrayList<String> mTableNames;
-	
-	private void removeTable(String tableName) {
-        Iterator itr = mTableNames.iterator(); 
-        while (itr.hasNext()) 
-        { 
-            String str = (String)itr.next(); 
-            if(itr.equals(str)) {
-                itr.remove(); 
-                break;
-            }
-        } 
-  
-	}
-	
-	public static class Table {
-		
-		String mTabelName;
-		String[] mColumnIdentifiers;
-		
-		private Database getDatabase() {
-			return Database.getInstance(); 
+
+	private void checkOpen() throws SQLException {
+		if (mClosed) {
+			throw new SQLException("The database has been closed");
 		}
-		
-		
-		public int mRowCount;
-		
-		boolean mExistsInDatabase;
-		
-		@Override
-	    public boolean equals(Object o) { 
-	  
-	        if (o == this) { 
-	            return true; 
-	        } 
-	        
-	        if (!(o instanceof Table)) { 
-	            return false; 
-	        } 
-	          
-	        Table t = (Table) o; 
-	          
-	        return this.getDatabase().equals(t.getDatabase())
-	        	&& this.getName().equals(t.getName());
-	    } 
-		
-		
-		private void setExistsInDatabase(boolean set) {
-			mExistsInDatabase = set;
+	}
+
+	/** One table in the database. All values are strings; missing values are {@code null}. */
+	public static final class Table {
+
+		private final Database mDatabase;
+		private final String mTableName;
+		private final String[] mColumnIdentifiers;
+		private int mRowCount;
+		private boolean mExistsInDatabase = true;
+
+		private Table(Database database, String tableName, String[] columnIdentifiers) {
+			this.mDatabase = database;
+			this.mTableName = tableName;
+			this.mColumnIdentifiers = columnIdentifiers;
 		}
-		
-		private Table(Database database, String tableName, String[] columnNames) {
-			this.mTabelName = tableName;
-			this.mColumnIdentifiers = columnNames;
-			this.mRowCount = 0;
-		}
-		
-		
+
+		/** The safe SQL table name (without quotes). */
 		public String getName() {
-			return this.mTabelName; 
+			return mTableName;
 		}
-		
-		
-		private String generateGetTableQuery() {
-			String query = "SELECT * FROM " + mTabelName;
-			return query;
-		}
-		
-		
-		
-		public synchronized ArrayList<Object[]> getTable() throws SQLException {
-			String query = generateGetTableQuery();
-			
-			java.sql.Statement statement = getConnection().createStatement();
-			java.sql.ResultSet resultSet = statement.executeQuery(query);
-			
-			ArrayList<Object[]> queryResults = getResults(resultSet);
-			return queryResults;
-		}
-		
-		public String getColumnIdentifier(int idx) {
-			return this.mColumnIdentifiers[idx];
-		}
-		
+
+		/** Quoted SQL column identifiers, in column order. */
 		public String[] getIdentifiers() {
-			return this.mColumnIdentifiers;
+			return mColumnIdentifiers.clone();
 		}
-		
-		private int finalIdx(String[] array) { return array.length-1; }; 
-		
-		public boolean existsInDatabase() {
-			return this.mExistsInDatabase;
+
+		public String getColumnIdentifier(int index) {
+			return mColumnIdentifiers[index];
 		}
-		
-		public void finalize() throws Throwable {
-			Database.getInstance().removeTable(this);
+
+		public int getColumnCount() {
+			return mColumnIdentifiers.length;
 		}
-		
-		public String generateInsertRowQuery() {
-			String code = "INSERT INTO " + mTabelName + " (";
-			String tail = "(";
-			int i = 0;
-			for(i = 0; i < mColumnIdentifiers.length-1; i++) {
-				code += mColumnIdentifiers[i] + ',';
-				tail += "?, ";
-			}
-			i = finalIdx(mColumnIdentifiers);
-			tail += "?) \r\n";
-			code += mColumnIdentifiers[i] + ") VALUES " + tail;
-			return code;
-		}
-		
-		
+
 		public int getRowCount() {
 			return mRowCount;
 		}
-		
-		
-		public int getColumnCount() {
-			return this.getIdentifiers().length;
-		}
-		
-		
-		@SuppressWarnings("static-access")
-		public synchronized int[] insertRows(ArrayList<Object[]> rows) throws SQLException {
-			
-			String code = generateInsertRowQuery();
-			
-			int[] success; 
-			try (PreparedStatement ps = Database.getInstance().getConnection().prepareStatement(code)) {
-	        	
-	        	for(Object[] row : rows) {
-		            for(int i = 1; i <= row.length; i++) {
-		                Object cell = row[i-1];
-		                if(cell == null) {
-		                	cell = new String("null");
-		                }
-		            	ps.setString(i, cell.toString());
 
-		            }
-		            mRowCount += 1;
-		            ps.addBatch();
-	        	}
-	            success = ps.executeBatch();
-	        }
-			setExistsInDatabase(true);
-	        return success;
+		public boolean existsInDatabase() {
+			return mExistsInDatabase;
 		}
 
-		
-		
-	}
-	
-	private boolean hasPrimaryKeys(int[] primaryKeys) {
-		return primaryKeys != null && primaryKeys.length > 0;
-	}
-	
-	public String makeNameSafe(String str) {
-		String newstr = str.replaceAll("[^A-Za-z]+", "_");
-		
-		while(newstr.startsWith("_")) {
-			newstr = newstr.substring(1);
+		public Database getDatabase() {
+			return mDatabase;
 		}
-		
-		return newstr;
-	}
-	
-	public String makeUniqueTableName(String tableName) {
-		String checkTableName = new String(tableName);
-		Integer i = 0;
-		while(!isUniqueTableName(checkTableName)) {
-			checkTableName = tableName + "_" + i.toString();
-			if(isUniqueTableName(checkTableName)) {
-				return checkTableName;
+
+		/** Builds the parameterised {@code INSERT} statement for this table. */
+		public String generateInsertRowQuery() {
+			StringBuilder sql = new StringBuilder("INSERT INTO ").append(quote(mTableName)).append(" (");
+			StringBuilder values = new StringBuilder(" VALUES (");
+			for (int i = 0; i < mColumnIdentifiers.length; i++) {
+				if (i > 0) {
+					sql.append(", ");
+					values.append(", ");
+				}
+				sql.append(mColumnIdentifiers[i]);
+				values.append('?');
 			}
-			i = i + 1;
+			return sql.append(')').append(values).append(')').toString();
 		}
-		return checkTableName;
-	}
-	
-	public boolean isUniqueTableName(String tableName) {
-		for(String checkTableName : this.mTableNames) {
-			if(checkTableName.equals(tableName)) {
+
+		/**
+		 * Inserts rows. A row shorter than the table is padded with {@code null}; a longer
+		 * row is rejected. Each non-null cell is stored as {@code cell.toString()}.
+		 *
+		 * @return the update count per row
+		 * @throws IllegalArgumentException if a row has more cells than the table has columns
+		 */
+		public int[] insertRows(List<Object[]> rows) throws SQLException {
+			synchronized (mDatabase) {
+				mDatabase.checkOpen();
+				if (!mExistsInDatabase) {
+					throw new SQLException("Table " + mTableName + " has been removed");
+				}
+				int columns = mColumnIdentifiers.length;
+				for (Object[] row : rows) {
+					if (row.length > columns) {
+						throw new IllegalArgumentException("Row has " + row.length + " cells but table "
+								+ mTableName + " has " + columns + " columns: " + Arrays.toString(row));
+					}
+				}
+				if (rows.isEmpty()) {
+					return new int[0];
+				}
+				try (PreparedStatement ps = mDatabase.mConnection.prepareStatement(generateInsertRowQuery())) {
+					for (Object[] row : rows) {
+						for (int i = 0; i < columns; i++) {
+							Object cell = i < row.length ? row[i] : null;
+							if (cell == null) {
+								ps.setNull(i + 1, java.sql.Types.VARCHAR);
+							} else {
+								ps.setString(i + 1, cell.toString());
+							}
+						}
+						ps.addBatch();
+					}
+					int[] result = ps.executeBatch();
+					mRowCount += rows.size();
+					return result;
+				}
+			}
+		}
+
+		/** Reads every row, in insertion order. */
+		public ArrayList<Object[]> getTable() throws SQLException {
+			synchronized (mDatabase) {
+				mDatabase.checkOpen();
+				try (Statement statement = mDatabase.mConnection.createStatement();
+						ResultSet resultSet = statement.executeQuery("SELECT * FROM " + quote(mTableName))) {
+					return getResults(resultSet);
+				}
+			}
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			if (o == this) {
+				return true;
+			}
+			if (!(o instanceof Table)) {
 				return false;
 			}
+			Table t = (Table) o;
+			return mDatabase == t.mDatabase && mTableName.equals(t.mTableName);
 		}
-		return true;
-	}
-	
-	public String makeTableNameSafe(String str) {
-		String safeTableName = makeNameSafe(str);
-		return makeUniqueTableName(safeTableName);
-	}
-	
-	public String[] makeColumnIdentifiersUnique(String[] columnNames) {
-		String[] uniqueColumnIdentifiers = columnNames.clone();
 
-		boolean isUnique = false;
-		while(!isUnique) {
-			isUnique = true;
-			Stack<Integer> skipIndicies = new Stack<Integer>();
-			LinkedList<Integer> similarIndicies = new LinkedList<Integer>();
-			for(Integer i = 0; i < uniqueColumnIdentifiers.length; i++) {
-				String uniqueColumn = new String(uniqueColumnIdentifiers[i]);
-					
-				for(Integer j = i; j < uniqueColumnIdentifiers.length; j++) {
-					if(skipIndicies.indexOf(j) != -1) {
-						break;
-					}
-					if(uniqueColumn.equals(uniqueColumnIdentifiers[j])) {
-						similarIndicies.add(j);
-					}
-				}
-				
-				if(similarIndicies.size() > 1) {
-					isUnique = false;
-					Integer j = 1;
-					while(!similarIndicies.isEmpty()) {
-						Integer k = similarIndicies.remove();
-						uniqueColumnIdentifiers[k] = new String(uniqueColumn + "_" + j.toString());
-						skipIndicies.add(k);
-						j = j + 1;
-					}
-				}
-				similarIndicies.clear();
-			}
-	
+		@Override
+		public int hashCode() {
+			return Objects.hash(System.identityHashCode(mDatabase), mTableName);
 		}
-		
-		return uniqueColumnIdentifiers;
-	}
-	
-	public String[] makeColumnIdentifiersSafe(String[] columnNames) {
-		//TODO: FIX THIS WEIRD ISSUE
-		String[] columnNamesSQL = new String[columnNames.length];
-		for(int i = 0; i < columnNames.length; i++) {
-			columnNamesSQL[i] = makeNameSafe(columnNames[i]);
+
+		@Override
+		public String toString() {
+			return "Table[" + mTableName + ", columns=" + Arrays.toString(mColumnIdentifiers) + "]";
 		}
-		
-		columnNamesSQL = makeColumnIdentifiersUnique(columnNamesSQL);
-		
-		for(int i = 0; i < columnNamesSQL.length; i++) {
-			columnNamesSQL[i] = "\"" + columnNamesSQL[i] + "\"";
-		}
-		
-		columnNamesSQL = addQuotations(columnNamesSQL);
-		return columnNamesSQL;
-		
-	}
-	
-	public String[] addQuotations(String[] columns) {
-		for(int i = 0; i < columns.length; i++) {
-			if(!isEncasedInQuotations(columns[i])) {
-				columns[i] = "\"" + columns[i] + "\"";
-			}
-		}
-		return columns;
-	}
-	
-	public String generateCreateTableSQL(String tableName, String[] columnNames, int[] primaryKeys) {
-		//TODO: make it accept all sorts of Objects
-		assert(columnNames.length > 0);
-		int finalColumnIdx = columnNames.length-1;
-		int i = 0;
-		
-		// columns
-		String query = "";
-    	
-		query = "CREATE TABLE " + tableName + "(\r\n";
-		for(i = 0; i < columnNames.length-1; i++) {
-			query += "\t" + columnNames[i] + " VARCHAR(32672), \r\n";
-		}
-		
-		query += "\t" + columnNames[finalColumnIdx] + " VARCHAR(32672)";
-        if(hasPrimaryKeys(primaryKeys)) {
-        	query += ",";
-        }
-        query += " \r\n";
-        
-        // primary keys	
-        if(hasPrimaryKeys(primaryKeys)) {
-    		int finalPrimaryKeyIdx = primaryKeys.length-1;
-        	query += "\tPRIMARY KEY(";
-    		for(i = 0; i < primaryKeys.length-1; i++) {
-    			query += columnNames[primaryKeys[i]] + ", ";
-    		}
-    		query += "\t" + columnNames[primaryKeys[finalPrimaryKeyIdx]] + ")\r\n";
-        }
-		query += ")";
-		return query;
 	}
 
-	private static final char CHAR_QUOTATION = '\"';
-	private static boolean isEncasedInQuotations(String str) {
-		int len = str.length();
-		return len > 2 ? str.charAt(0) == CHAR_QUOTATION && str.charAt(len-1) == CHAR_QUOTATION : false;
-	}
-	
-	@SuppressWarnings("static-access")
-	public Table createTable(String tableName, String[] columnNames, int[] primaryKeys) throws SQLException {
+	// ---------------------------------------------------------------------------------
+	// Joins
+	// ---------------------------------------------------------------------------------
 
-		String safeTableName = makeTableNameSafe(tableName);
-		
-		String[] safeColumnIdentifiers = makeColumnIdentifiersSafe(columnNames);
-		
-		String code = generateCreateTableSQL(safeTableName, safeColumnIdentifiers, primaryKeys);
-		
-		Database.Table create = new Database.Table(this, safeTableName, safeColumnIdentifiers);
-		
-		java.sql.Statement statement = this.getConnection().createStatement();
-		boolean success = statement.execute(code);
-		statement.close();
-		
-		this.mTableNames.add(safeTableName);
-		create.setExistsInDatabase(true);
-		return create;
+	public Join createJoin(Table tableA, int[] selectA, int[] keyA,
+			Table tableB, int[] selectB, int[] keyB, Join.Type joinType) {
+		return new Join(tableA, selectA, keyA, tableB, selectB, keyB, joinType);
 	}
-	
-	private String generateDeleteTableQuery(String tableName) {
-		String query = "DROP TABLE " + tableName;
-		return query;
-	}
-	
-	public void removeTable(Table removeTable) throws SQLException {
-		if(removeTable.existsInDatabase()) {
-			String query = generateDeleteTableQuery(removeTable.getName());
-			
-			Statement statement = getConnection().createStatement();
-			statement.executeUpdate(query);
-			
-			removeTable(removeTable.getName());
-			
-			removeTable.mTabelName = null;
-			removeTable.mExistsInDatabase = false;
-			removeTable.mColumnIdentifiers = null;
-			
-			removeTable.setExistsInDatabase(false);
-		}
-	}
-	
-	public Join createJoin (
-			Database.Table tableA, 
-			int[] tableSelectA, 
-			int[] tableJoinA, 
-			Database.Table tableB, 
-			int[] tableSelectB, 
-			int[] tableJoinB, 
-			Join.Type joinType)
-	{
-		return new Join(tableA, tableSelectA, tableJoinA, tableB, tableSelectB, tableJoinB, joinType);
-	}
-	
-	static public class Join {
-		
+
+	/**
+	 * A join between two tables: the columns to keep from each, the key columns that
+	 * must be equal, and the kind of join.
+	 */
+	public static final class Join {
+
+		/** The seven joins RONE offers. "Exclusive" joins keep only rows without a match. */
 		public enum Type {
-			LEFT_INCLUSIVE, 
-			LEFT_EXCLUSIVE, 
-			RIGHT_INCLUSIVE, 
-			RIGHT_EXCLUSIVE, 
-			FULL_OUTER_INCLUSIVE, 
-			FULL_OUTER_EXCLUSIVE, 
+			LEFT_INCLUSIVE,
+			LEFT_EXCLUSIVE,
+			RIGHT_INCLUSIVE,
+			RIGHT_EXCLUSIVE,
+			FULL_OUTER_INCLUSIVE,
+			FULL_OUTER_EXCLUSIVE,
 			INNER
-		} 
-		
-		private final static HashMap<Type, String> TYPE_TO_SQL;
-		static{
-			TYPE_TO_SQL = new HashMap<Type, String>();
+		}
+
+		private static final Map<Type, String> TYPE_TO_SQL = new EnumMap<>(Type.class);
+		static {
 			TYPE_TO_SQL.put(Type.LEFT_INCLUSIVE, "LEFT");
 			TYPE_TO_SQL.put(Type.LEFT_EXCLUSIVE, "LEFT");
 			TYPE_TO_SQL.put(Type.RIGHT_INCLUSIVE, "RIGHT");
@@ -461,295 +457,214 @@ public class Database {
 			TYPE_TO_SQL.put(Type.FULL_OUTER_INCLUSIVE, "FULL");
 			TYPE_TO_SQL.put(Type.FULL_OUTER_EXCLUSIVE, "FULL");
 			TYPE_TO_SQL.put(Type.INNER, "INNER");
-		};
-		
-		private Database.Table mTableA; 
-		private int[] mSelectA; 
-		private int[] mKeyA; 
-		private Database.Table mTableB; 
-		private int[] mSelectB; 
-		private int[] mKeyB; 
-		private Type mJoinType;
-		
-		public Database.Table getTableA()	{	return mTableA;		}
-		public int[] getSelectA()			{	return mSelectA;	}
-		public int[] getKeyA()				{	return mKeyA; 		}
-		public Database.Table getTableB()	{	return mTableB;		}
-		public int[] getSelectB()			{	return mSelectB;	}
-		public int[] getKeyB()				{	return mKeyB;		}
-		public Type getJoinType()			{	return mJoinType;	}
-		
+		}
+
+		private final Table mTableA;
+		private final int[] mSelectA;
+		private final int[] mKeyA;
+		private final Table mTableB;
+		private final int[] mSelectB;
+		private final int[] mKeyB;
+		private final Type mJoinType;
+
+		private Join(Table tableA, int[] selectA, int[] keyA,
+				Table tableB, int[] selectB, int[] keyB, Type joinType) {
+			mTableA = Objects.requireNonNull(tableA, "tableA");
+			mTableB = Objects.requireNonNull(tableB, "tableB");
+			mSelectA = selectA == null ? new int[0] : selectA.clone();
+			mSelectB = selectB == null ? new int[0] : selectB.clone();
+			mKeyA = Objects.requireNonNull(keyA, "keyA").clone();
+			mKeyB = Objects.requireNonNull(keyB, "keyB").clone();
+			mJoinType = Objects.requireNonNull(joinType, "joinType");
+			if (mKeyA.length == 0 || mKeyA.length != mKeyB.length) {
+				throw new IllegalArgumentException("A join needs one or more key pairs; got "
+						+ mKeyA.length + " key(s) for A and " + mKeyB.length + " for B");
+			}
+			if (mSelectA.length + mSelectB.length == 0) {
+				throw new IllegalArgumentException("A join must select at least one column");
+			}
+			checkIndexes(mTableA, mSelectA, "selectA");
+			checkIndexes(mTableA, mKeyA, "keyA");
+			checkIndexes(mTableB, mSelectB, "selectB");
+			checkIndexes(mTableB, mKeyB, "keyB");
+		}
+
+		private static void checkIndexes(Table table, int[] indexes, String what) {
+			for (int index : indexes) {
+				if (index < 0 || index >= table.getColumnCount()) {
+					throw new IllegalArgumentException(what + " column index " + index
+							+ " is outside table " + table.getName() + " (" + table.getColumnCount() + " columns)");
+				}
+			}
+		}
+
+		public Table getTableA()		{ return mTableA; }
+		public int[] getSelectA()		{ return mSelectA.clone(); }
+		public int[] getKeyA()			{ return mKeyA.clone(); }
+		public Table getTableB()		{ return mTableB; }
+		public int[] getSelectB()		{ return mSelectB.clone(); }
+		public int[] getKeyB()			{ return mKeyB.clone(); }
+		public Type getJoinType()		{ return mJoinType; }
+
+		public String getSqlJoinKeyword() {
+			return TYPE_TO_SQL.get(mJoinType);
+		}
+
 		public boolean hasWhereStatement() {
-			return 		this.getJoinType().equals(Type.LEFT_EXCLUSIVE) 
-					||	this.getJoinType().equals(Type.RIGHT_EXCLUSIVE) 
-					||	this.getJoinType().equals(Type.FULL_OUTER_EXCLUSIVE);
+			return hasWhereStatementANull() || hasWhereStatementBNull();
 		}
-		
+
+		/** True if rows whose A side is missing are wanted (right and full exclusive). */
 		public boolean hasWhereStatementANull() {
-			return 		this.getJoinType().equals(Type.RIGHT_EXCLUSIVE) 
-					||	this.getJoinType().equals(Type.FULL_OUTER_EXCLUSIVE);
+			return mJoinType == Type.RIGHT_EXCLUSIVE || mJoinType == Type.FULL_OUTER_EXCLUSIVE;
 		}
-		
+
+		/** True if rows whose B side is missing are wanted (left and full exclusive). */
 		public boolean hasWhereStatementBNull() {
-			return 		this.getJoinType().equals(Type.LEFT_EXCLUSIVE) 
-					||	this.getJoinType().equals(Type.FULL_OUTER_EXCLUSIVE);
+			return mJoinType == Type.LEFT_EXCLUSIVE || mJoinType == Type.FULL_OUTER_EXCLUSIVE;
 		}
-		
-		private Join(Database.Table tableA, 
-					int[] selectA, 
-					int[] keyA, 
-					Database.Table tableB, 
-					int[] selectB, 
-					int[] keyB, 
-					Join.Type joinType) {
-			mTableA = tableA; 
-			mSelectA = selectA; 
-			mKeyA = keyA; 
-			mTableB = tableB; 
-			mSelectB = selectB; 
-			mKeyB = keyB; 
-			mJoinType = joinType;
-		}
-		
 	}
-	
-	public String generateSelectForTableSQL(Database.Table t, int[] select) {
-		String tableName = t.getName();
-		String[] identifers = t.getIdentifiers();
-		String selectSQL = ""; 
-		int len = select.length;
-		for(int i = 0; i < len-1; i++) {
-			int idx = select[i];
-			selectSQL += tableName + "." + identifers[idx] + ", ";
-		}
-		
-		int finalIdx = len-1;
-		if(finalIdx > -1) {
-			selectSQL += tableName + "." + identifers[finalIdx];
-		}
-		
-		return selectSQL;
-	}
-	
-	public String generateSelectSQL(Database.Table a, int[] aKey, Database.Table b, int[] bKey) {
-		String selectStatement = "SELECT ";
-		if(aKey.length > 0)
-			selectStatement += generateSelectForTableSQL(a, aKey);
-		
-		if(aKey.length > 0 && bKey.length > 0)
-			selectStatement += ", ";
-		
-		if(bKey.length > 0)
-			selectStatement += generateSelectForTableSQL(b, bKey);		
-		
-		return selectStatement;
-	}
-	
-	public String generateOnSQL(Database.Table a, int[] aKey, Database.Table b, int[] bKey) {
-		assert(aKey.length == bKey.length);
-		
-		String aTableName = a.getName();
-		String[] aIdentifers = a.getIdentifiers();
-		
-		String bTableName = b.getName();
-		String[] bIdentifers = b.getIdentifiers();
-		
-		String onStatement = "ON ";
-		int len = Math.min(aKey.length, bKey.length);
-		
-		for(int i = 0; i < len-1; i++) {
-			int aIdx = aKey[i];
-			int bIdx = bKey[i];
-			
-			onStatement += aTableName + "." + aIdentifers[aIdx] + " = " + bTableName + "." + bIdentifers[bIdx] + "\r\n AND ";
-		}
-		
-		int finalIdx = len-1;
-		if(finalIdx > -1) {
-			int aIdxFinal = aKey[finalIdx];
-			int bIdxFinal = bKey[finalIdx];
-			
-			onStatement += aTableName + "." + aIdentifers[aIdxFinal] + " = " + bTableName + "." + bIdentifers[bIdxFinal] + "\r\n";
-		}
-		return onStatement;
-		
-	}
-	
-	public String generateKeyIsNull(Database.Table t, int[] isNull) {
-		String tableName = t.getName();
-		String[] identifers = t.getIdentifiers();
-		int len = isNull.length;
-		String statementIsNull = "";
-		
-		for(int i = 0; i < len-1; i++) {
-			int idx = isNull[i];
-			String identifer = identifers[idx];
-			statementIsNull += tableName + "." + identifer + " IS NULL\r\n\tOR ";
-		}
-		
-		int finalIdx = isNull[len-1];
-		if(finalIdx > -1) {
-			String identifer = identifers[finalIdx];
-			statementIsNull +=  tableName + "." + identifer + " IS NULL";
-		}
-		return statementIsNull;
-	}
-	
-	public String generateWhereSQL(Join join) {
-		Database.Table aTable = join.getTableA();
-		int[] aKey = join.getKeyA();
-		Database.Table bTable = join.getTableB();
-		int[] bKey = join.getKeyB();
-		
-		String whereStatement = new String("");
-		if(join.hasWhereStatement()) {
-			whereStatement += "WHERE ";
-			boolean aIsNull = join.hasWhereStatementANull();
-			boolean bIsNull = join.hasWhereStatementBNull();
-			
-			if(aIsNull && bIsNull) {
-				whereStatement += generateKeyIsNull(aTable, aKey) + "\r\n";
-				whereStatement += "\tOR ";
-				whereStatement += generateKeyIsNull(bTable, bKey) + "\r\n";
-				return whereStatement;
-			}
-			
-			if(aIsNull) {
-				whereStatement += generateKeyIsNull(aTable, aKey) + "\r\n";
-				return whereStatement;
-			}
-			
-			if(bIsNull) {
-				whereStatement += generateKeyIsNull(bTable, bKey) + "\r\n";
-				return whereStatement;
-			}
-			
-		}
-		return whereStatement;
-	}
-	
-	public String joinToString(Join join) {
-		Join.Type joinType = join.getJoinType();
-		String typeSQL = Join.TYPE_TO_SQL.get(joinType);
-		return typeSQL;
-	}
-	
-	public String generateJoinQuery(Join join) {
-		Database.Table aTable = join.getTableA();
-		String aTableName = join.getTableA().getName();
-		int[] aSelect = join.getSelectA();
-		int[] aKey = join.getKeyA();
-		
-		Database.Table bTable = join.getTableB();
-		String bTableName = join.getTableB().getName();
-		int[] bSelect = join.getSelectB();
-		int[] bKey = join.getKeyB();
-		
-		
-		String query = generateSelectSQL(aTable, aSelect, bTable, bSelect) 	+ " \r\n" 
-					  + "FROM " + aTableName								+ " \r\n"
-					  + joinToString(join) + " JOIN " + bTableName 			+ " \r\n"
-					  + generateOnSQL(aTable, aKey, bTable, bKey) 	+ " \r\n"
-					  + generateWhereSQL(join) + " \r\n";
-		
-		
-		return query;
-	}
-	
-	String[] getColumnNames(java.sql.ResultSet resultSet) throws SQLException {
-		ResultSetMetaData resultSetMetaData = resultSet.getMetaData();
-		int rowCount = resultSet.getFetchSize();
-		int columnCount = resultSetMetaData.getColumnCount();
-		
-		String[] columnNames = new String[columnCount];
-		for(int i = 1; i <= columnCount; i++) {
-			String columnName = resultSetMetaData.getColumnName(i);
-			columnNames[i-1] = columnName;
-		}
-		return columnNames; 
-	}
-	
-	static ArrayList<Object[]> getResults(java.sql.ResultSet resultSet) throws SQLException {
-		ResultSetMetaData rsmd = resultSet.getMetaData();
-		
-		int columnCount = rsmd.getColumnCount();
 
-		ArrayList<Object[]> queryResults = new ArrayList<Object[]>();
+	static final String ALIAS_A = "A";
+	static final String ALIAS_B = "B";
+
+	private static String column(String alias, Table table, int index) {
+		return alias + "." + table.getColumnIdentifier(index);
+	}
+
+	/** The comma-separated select list for one side of a join. */
+	public static String generateSelectForTableSQL(String alias, Table table, int[] select) {
+		StringBuilder sql = new StringBuilder();
+		for (int i = 0; i < select.length; i++) {
+			if (i > 0) {
+				sql.append(", ");
+			}
+			sql.append(column(alias, table, select[i]));
+		}
+		return sql.toString();
+	}
+
+	public static String generateSelectSQL(Join join) {
+		String a = generateSelectForTableSQL(ALIAS_A, join.getTableA(), join.getSelectA());
+		String b = generateSelectForTableSQL(ALIAS_B, join.getTableB(), join.getSelectB());
+		if (a.isEmpty()) {
+			return "SELECT " + b;
+		}
+		if (b.isEmpty()) {
+			return "SELECT " + a;
+		}
+		return "SELECT " + a + ", " + b;
+	}
+
+	public static String generateOnSQL(Join join) {
+		int[] keyA = join.getKeyA();
+		int[] keyB = join.getKeyB();
+		StringBuilder sql = new StringBuilder("ON ");
+		for (int i = 0; i < keyA.length; i++) {
+			if (i > 0) {
+				sql.append(" AND ");
+			}
+			sql.append(column(ALIAS_A, join.getTableA(), keyA[i]))
+				.append(" = ")
+				.append(column(ALIAS_B, join.getTableB(), keyB[i]));
+		}
+		return sql.toString();
+	}
+
+	/**
+	 * Builds the {@code IS NULL} test for one side of an exclusive join. After an outer
+	 * join every key column of the missing side is null, so testing the keys is enough.
+	 */
+	public static String generateKeyIsNull(String alias, Table table, int[] keys) {
+		StringBuilder sql = new StringBuilder();
+		for (int i = 0; i < keys.length; i++) {
+			if (i > 0) {
+				sql.append(" AND ");
+			}
+			sql.append(column(alias, table, keys[i])).append(" IS NULL");
+		}
+		return sql.toString();
+	}
+
+	public static String generateWhereSQL(Join join) {
+		boolean aIsNull = join.hasWhereStatementANull();
+		boolean bIsNull = join.hasWhereStatementBNull();
+		String aNull = "(" + generateKeyIsNull(ALIAS_A, join.getTableA(), join.getKeyA()) + ")";
+		String bNull = "(" + generateKeyIsNull(ALIAS_B, join.getTableB(), join.getKeyB()) + ")";
+		if (aIsNull && bIsNull) {
+			return "WHERE " + aNull + " OR " + bNull;
+		}
+		if (aIsNull) {
+			return "WHERE " + aNull;
+		}
+		if (bIsNull) {
+			return "WHERE " + bNull;
+		}
+		return "";
+	}
+
+	/** The full SQL query for a join. */
+	public static String generateJoinQuery(Join join) {
+		String sql = generateSelectSQL(join)
+				+ " FROM " + quote(join.getTableA().getName()) + " " + ALIAS_A
+				+ " " + join.getSqlJoinKeyword() + " JOIN " + quote(join.getTableB().getName()) + " " + ALIAS_B
+				+ " " + generateOnSQL(join);
+		String where = generateWhereSQL(join);
+		return where.isEmpty() ? sql : sql + " " + where;
+	}
+
+	/** Runs a join and returns its rows without storing them. */
+	public synchronized ArrayList<Object[]> join(Join join) throws SQLException {
+		checkOpen();
+		try (Statement statement = mConnection.createStatement();
+				ResultSet resultSet = statement.executeQuery(generateJoinQuery(join))) {
+			return getResults(resultSet);
+		}
+	}
+
+	/** Runs a join and stores the result as a new table named after {@code tableName}. */
+	public synchronized Table joinAndCreate(String tableName, Join join) throws SQLException {
+		checkOpen();
+		try (Statement statement = mConnection.createStatement();
+				ResultSet resultSet = statement.executeQuery(generateJoinQuery(join))) {
+			String[] columnNames = getColumnNames(resultSet);
+			ArrayList<Object[]> rows = getResults(resultSet);
+			Table created = createTable(tableName, columnNames, null);
+			created.insertRows(rows);
+			return created;
+		}
+	}
+
+	static String[] getColumnNames(ResultSet resultSet) throws SQLException {
+		ResultSetMetaData metaData = resultSet.getMetaData();
+		String[] names = new String[metaData.getColumnCount()];
+		for (int i = 0; i < names.length; i++) {
+			names[i] = metaData.getColumnLabel(i + 1);
+		}
+		return names;
+	}
+
+	static ArrayList<Object[]> getResults(ResultSet resultSet) throws SQLException {
+		int columnCount = resultSet.getMetaData().getColumnCount();
+		ArrayList<Object[]> rows = new ArrayList<>();
 		while (resultSet.next()) {
-			Object[] row = new Object[columnCount]; 
-		    for (int i = 0; i < columnCount; i++) {
-		        //TODO: fix get object
-		        Object columnValue = resultSet.getString(i+1);
-		        row[i] = columnValue;
-		    }
-		    queryResults.add(row);
+			Object[] row = new Object[columnCount];
+			for (int i = 0; i < columnCount; i++) {
+				row[i] = resultSet.getString(i + 1);
+			}
+			rows.add(row);
 		}
-		resultSet.close();
-		return queryResults;
-	}
-	
-	public Table createTableFromResults(String tableName, java.sql.ResultSet resultSet) throws SQLException {
-		
-		String[] columnNames = getColumnNames(resultSet);	
-		
-		Table createdTable = createTable(tableName, columnNames, null);
-		ArrayList<Object[]> results = getResults(resultSet);
-		createdTable.insertRows(results);
-		
-		return createdTable;
-	}
-	
-	public Table joinAndCreate(String tableName, Join join) throws SQLException {
-		
-		java.sql.ResultSet joinResults = join(join);
-		
-		return createTableFromResults(tableName, joinResults);
-		
-	}
-	
-	
-	public java.sql.ResultSet join(Join join) throws SQLException {
-		String query = generateJoinQuery(join);
-		java.sql.Statement statement = getConnection().createStatement();
-		return statement.executeQuery(query); 
-	}
-	
-	
-	private String generateDeleteTablesQuery() {
-		String query = "DROP DATABASE " + this.mDatabaseName;
-		return query;
-	    
-	}
-	
-	
-	public void finalize() throws Throwable {
-		String query = generateDeleteTablesQuery();
-		Statement statement = getConnection().createStatement();
-		statement.executeUpdate(query);
-		statement.close();
-        String shutdownConnectionString = mDatabaseName + ";shutdown=true";
-        DriverManager.getConnection(shutdownConnectionString);
-        single_instance = null;
+		return rows;
 	}
 
-	@Override
-    public boolean equals(Object o) { 
-  
-        // If the object is compared with itself then return true   
-        if (o == this) { 
-            return true; 
-        } 
-        
-        /* Check if o is an instance of Complex or not 
-          "null instanceof [type]" also returns false */
-        if (!(o instanceof Database)) { 
-            return false; 
-        } else {
-        	// assuming singleton
-        	return true;
-        }
-          
-    } 
-	
-
+	/** Convenience for tests and callers that only need the names. */
+	public static List<String> unquote(String[] identifiers) {
+		List<String> names = new ArrayList<>(identifiers.length);
+		for (String identifier : identifiers) {
+			names.add(isQuoted(identifier)
+					? identifier.substring(1, identifier.length() - 1).replace("\"\"", "\"")
+					: identifier);
+		}
+		return names;
+	}
 }

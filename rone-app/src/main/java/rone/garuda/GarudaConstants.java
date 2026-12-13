@@ -11,15 +11,18 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package rone.garuda;
 
-public class GarudaConstants {
-	
-	public static final String GARUDA_NAME = "RONE";
-	public static final String GARUDA_ID = "11136dd6-baa0-49c0-9c1e-d2bec673eec6"; 
+/** RONE's identity on the Garuda platform. Must match gadget_config.xml. */
+public final class GarudaConstants {
 
+	public static final String GARUDA_NAME = "RONE";
+	public static final String GARUDA_ID = "11136dd6-baa0-49c0-9c1e-d2bec673eec6";
+
+	private GarudaConstants() {
+	}
 }

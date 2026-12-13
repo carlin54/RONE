@@ -32,8 +32,9 @@
     <!-- Runtime dependencies -->
     <garuda.sdk.version>2.0</garuda.sdk.version>
     <pf4j.version>3.16.1</pf4j.version>
-    <derby.version>10.16.1.1</derby.version>
+    <hsqldb.version>2.7.4</hsqldb.version>
     <commons-io.version>2.22.0</commons-io.version>
+    <commons-codec.version>1.23.0</commons-codec.version>
     <jackson1.version>1.9.13</jackson1.version>
     <reload4j.version>1.2.27</reload4j.version>
     <slf4j.version>2.0.20</slf4j.version>
@@ -81,24 +82,19 @@
         <version>${pf4j.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.apache.derby</groupId>
-        <artifactId>derby</artifactId>
-        <version>${derby.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.derby</groupId>
-        <artifactId>derbynet</artifactId>
-        <version>${derby.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.derby</groupId>
-        <artifactId>derbytools</artifactId>
-        <version>${derby.version}</version>
+        <groupId>org.hsqldb</groupId>
+        <artifactId>hsqldb</artifactId>
+        <version>${hsqldb.version}</version>
       </dependency>
       <dependency>
         <groupId>commons-io</groupId>
         <artifactId>commons-io</artifactId>
         <version>${commons-io.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>commons-codec</groupId>
+        <artifactId>commons-codec</artifactId>
+        <version>${commons-codec.version}</version>
       </dependency>
       <dependency>
         <groupId>org.codehaus.jackson</groupId>

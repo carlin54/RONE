@@ -1,3 +1,20 @@
+/*
+ * RONE
+ * Copyright (C) [2021] [Carlin. R. Connell]
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 package rone.ui;
 
 import javax.swing.JFrame;
@@ -11,7 +28,6 @@ import javax.swing.DefaultComboBoxModel;
 
 import rone.filemanager.Database;
 import rone.filemanager.Database.Join;
-import rone.filemanager.FileManager;
 import rone.ui.DatabaseTabbedPane.Tab;
 
 import java.awt.GridBagLayout;
@@ -33,7 +49,6 @@ import java.awt.event.ActionEvent;
 import java.awt.GridBagConstraints;
 import java.awt.Insets;
 import java.awt.Color;
-import javax.swing.ImageIcon;
 
 import javax.swing.border.TitledBorder;
 import javax.swing.event.ListSelectionEvent;
@@ -49,7 +64,7 @@ import javax.swing.border.LineBorder;
 import javax.swing.border.EtchedBorder;
 import javax.swing.SwingConstants;
 
-public class TableJoinDialog extends JFrame  {
+public final class TableJoinDialog extends JFrame  {
 	private static final long serialVersionUID = -1942939829003257445L;
 
 	private DatabaseTabbedPane mDatabaseTabbedPane; 
@@ -59,18 +74,18 @@ public class TableJoinDialog extends JFrame  {
 	private JPanel panelTableSelect;
 	private JLabel lblTableSelectTableA;
 	private JLabel lblTableSelectTableB;
-	private JComboBox choiceTableSelectA;
-	private JComboBox choiceTableSelectB;
+	private JComboBox<String> choiceTableSelectA;
+	private JComboBox<String> choiceTableSelectB;
 	private JPanel panelTableA;
-	private JList listTableAExcludeColumns;
-	private JList listTableAIncludeColumns;
+	private JList<String> listTableAExcludeColumns;
+	private JList<String> listTableAIncludeColumns;
 	private JButton btnTableAInclude;
 	private JButton btnTableAExclude;
 	private JButton btnTableAIncludeAll;
 	private JButton btnTableAExcludeAll;
 	private JPanel panelTableB;
-	private JList listTableBExcludeColumns;
-	private JList listTableBIncludeColumns;
+	private JList<String> listTableBExcludeColumns;
+	private JList<String> listTableBIncludeColumns;
 	private JButton btnTableBInclude;
 	private JButton btnTableBExclude;
 	private JButton btnTableBIncludeAll;
@@ -80,13 +95,13 @@ public class TableJoinDialog extends JFrame  {
 	private JTable tableJoinConstraints;
 	private JButton btnJoinOperationRemoveSelected;
 	private JLabel lblJoinJoinType;
-	private JComboBox choiceJoinOperationJoinType;
+	private JComboBox<String> choiceJoinOperationJoinType;
 	private JPanel panelNameTable;
 	private JLabel lblNameTableNameTable;
 	private JTextField txtFieldNameTableNewTableName;
 	private JButton btnJoinTable;
-	private JComboBox comboBoxJoinOperationTableA;
-	private JComboBox comboBoxJoinOperationTableB;
+	private JComboBox<String> comboBoxJoinOperationTableA;
+	private JComboBox<String> comboBoxJoinOperationTableB;
 	
 	
 	@SuppressWarnings("serial")
@@ -102,10 +117,16 @@ public class TableJoinDialog extends JFrame  {
 	    }
 	};
 	
+	/** Closing the window only hides it, so the same dialog can be shown again. */
 	@Override
 	public void dispose() {
 		this.clearForm();
 		this.setVisible(false);
+	}
+
+	/** Really disposes the window (on application exit). */
+	public void destroy() {
+		super.dispose();
 	}
 	
 	public TableJoinDialog(DatabaseTabbedPane pane) {
@@ -156,7 +177,7 @@ public class TableJoinDialog extends JFrame  {
 		gbc_lblTableSelectTableB.gridy = 0;
 		panelTableSelect.add(lblTableSelectTableB, gbc_lblTableSelectTableB);
 		
-		choiceTableSelectA = new JComboBox();
+		choiceTableSelectA = new JComboBox<>();
 		choiceTableSelectA.setMaximumRowCount(999);
 		GridBagConstraints gbc_choiceTableSelectA = new GridBagConstraints();
 		gbc_choiceTableSelectA.fill = GridBagConstraints.BOTH;
@@ -165,7 +186,7 @@ public class TableJoinDialog extends JFrame  {
 		gbc_choiceTableSelectA.gridy = 1;
 		panelTableSelect.add(choiceTableSelectA, gbc_choiceTableSelectA);
 		
-		choiceTableSelectB = new JComboBox();
+		choiceTableSelectB = new JComboBox<>();
 		choiceTableSelectB.setMaximumRowCount(999);
 		GridBagConstraints gbc_choiceTableSelectB = new GridBagConstraints();
 		gbc_choiceTableSelectB.fill = GridBagConstraints.BOTH;
@@ -188,7 +209,7 @@ public class TableJoinDialog extends JFrame  {
 		gbl_panelTableA.rowWeights = new double[]{1.0, 0.0, 0.0, 1.0, 0.0, Double.MIN_VALUE};
 		panelTableA.setLayout(gbl_panelTableA);
 		
-		listTableAExcludeColumns = new JList();
+		listTableAExcludeColumns = new JList<>();
 		listTableAExcludeColumns.setBorder(new LineBorder(Color.DARK_GRAY));
 		GridBagConstraints gbc_listTableAExcludeColumns = new GridBagConstraints();
 		gbc_listTableAExcludeColumns.gridheight = 4;
@@ -198,7 +219,7 @@ public class TableJoinDialog extends JFrame  {
 		gbc_listTableAExcludeColumns.gridy = 0;
 		panelTableA.add(listTableAExcludeColumns, gbc_listTableAExcludeColumns);
 		
-		listTableAIncludeColumns = new JList();
+		listTableAIncludeColumns = new JList<>();
 		listTableAIncludeColumns.setBorder(new LineBorder(Color.DARK_GRAY));
 		GridBagConstraints gbc_listTableAIncludeColumns = new GridBagConstraints();
 		gbc_listTableAIncludeColumns.gridheight = 4;
@@ -258,7 +279,7 @@ public class TableJoinDialog extends JFrame  {
 		gbl_panelTableB.rowWeights = new double[]{1.0, 0.0, 0.0, 1.0, 0.0};
 		panelTableB.setLayout(gbl_panelTableB);
 		
-		listTableBExcludeColumns = new JList();
+		listTableBExcludeColumns = new JList<>();
 		listTableBExcludeColumns.setBorder(new LineBorder(Color.DARK_GRAY));
 		GridBagConstraints gbc_listTableBExcludeColumns = new GridBagConstraints();
 		gbc_listTableBExcludeColumns.gridheight = 4;
@@ -268,7 +289,7 @@ public class TableJoinDialog extends JFrame  {
 		gbc_listTableBExcludeColumns.gridy = 0;
 		panelTableB.add(listTableBExcludeColumns, gbc_listTableBExcludeColumns);
 		
-		listTableBIncludeColumns = new JList();
+		listTableBIncludeColumns = new JList<>();
 		listTableBIncludeColumns.setBorder(new LineBorder(Color.DARK_GRAY));
 		GridBagConstraints gbc_listTableBIncludeColumns = new GridBagConstraints();
 		gbc_listTableBIncludeColumns.gridheight = 4;
@@ -335,7 +356,7 @@ public class TableJoinDialog extends JFrame  {
 			}
 		});
 		
-		comboBoxJoinOperationTableA = new JComboBox();
+		comboBoxJoinOperationTableA = new JComboBox<>();
 		GridBagConstraints gbc_comboBoxJoinOperationTableA = new GridBagConstraints();
 		gbc_comboBoxJoinOperationTableA.insets = new Insets(0, 0, 5, 5);
 		gbc_comboBoxJoinOperationTableA.fill = GridBagConstraints.HORIZONTAL;
@@ -343,7 +364,7 @@ public class TableJoinDialog extends JFrame  {
 		gbc_comboBoxJoinOperationTableA.gridy = 0;
 		panelJoinOperation.add(comboBoxJoinOperationTableA, gbc_comboBoxJoinOperationTableA);
 		
-		comboBoxJoinOperationTableB = new JComboBox();
+		comboBoxJoinOperationTableB = new JComboBox<>();
 		GridBagConstraints gbc_comboBoxJoinOperationTableB = new GridBagConstraints();
 		gbc_comboBoxJoinOperationTableB.insets = new Insets(0, 0, 5, 5);
 		gbc_comboBoxJoinOperationTableB.fill = GridBagConstraints.HORIZONTAL;
@@ -391,7 +412,7 @@ public class TableJoinDialog extends JFrame  {
 		gbc_lblJoinJoinType.gridy = 3;
 		panelJoinOperation.add(lblJoinJoinType, gbc_lblJoinJoinType);
 		
-		choiceJoinOperationJoinType = new JComboBox();
+		choiceJoinOperationJoinType = new JComboBox<>();
 		choiceJoinOperationJoinType.setEnabled(false);
 		GridBagConstraints gbc_choiceJoinOperationJoinType = new GridBagConstraints();
 		gbc_choiceJoinOperationJoinType.fill = GridBagConstraints.HORIZONTAL;
@@ -445,15 +466,44 @@ public class TableJoinDialog extends JFrame  {
 		this.setSize(480, 720);
 		
 		setIcon();
-		
+		setName("joinDialog");
+		nameComponents();
+
 		init();
 		
 	}
 	
+	/** Names used by the automated UI tests. */
+	private void nameComponents() {
+		choiceTableSelectA.setName("tableA");
+		choiceTableSelectB.setName("tableB");
+		listTableAExcludeColumns.setName("tableAExcluded");
+		listTableAIncludeColumns.setName("tableAIncluded");
+		btnTableAInclude.setName("tableAInclude");
+		btnTableAExclude.setName("tableAExclude");
+		btnTableAIncludeAll.setName("tableAIncludeAll");
+		btnTableAExcludeAll.setName("tableAExcludeAll");
+		listTableBExcludeColumns.setName("tableBExcluded");
+		listTableBIncludeColumns.setName("tableBIncluded");
+		btnTableBInclude.setName("tableBInclude");
+		btnTableBExclude.setName("tableBExclude");
+		btnTableBIncludeAll.setName("tableBIncludeAll");
+		btnTableBExcludeAll.setName("tableBExcludeAll");
+		comboBoxJoinOperationTableA.setName("constraintColumnA");
+		comboBoxJoinOperationTableB.setName("constraintColumnB");
+		btnJoinOperationAddConstraint.setName("addConstraint");
+		tableJoinConstraints.setName("constraints");
+		btnJoinOperationRemoveSelected.setName("removeConstraint");
+		choiceJoinOperationJoinType.setName("joinType");
+		txtFieldNameTableNewTableName.setName("newTableName");
+		btnJoinTable.setName("joinTables");
+	}
+
 	private void setIcon() {
-		String iconLocation = FileManager.getIconDirectory() + "\\rone_icon.png";
-		ImageIcon imgicon = new ImageIcon(iconLocation);
-		this.setIconImage(imgicon.getImage());
+		java.awt.Image icon = Icons.appImage();
+		if (icon != null) {
+			this.setIconImage(icon);
+		}
 	}
 	
 	
@@ -483,13 +533,13 @@ public class TableJoinDialog extends JFrame  {
 			
 		}
 		
-		private boolean shouldSkipExclude(JComboBox exclude) {
+		private boolean shouldSkipExclude(JComboBox<String> exclude) {
 			return exclude.getSelectedIndex() == -1;
 		}
 		
 		private ArrayList<String> getTableIdentifiers(){
 
-			ArrayList<DatabaseTabbedPane.Tab> tabs = mDatabaseTabbedPane.getTabs();
+			java.util.List<DatabaseTabbedPane.Tab> tabs = mDatabaseTabbedPane.getTabs();
 			ArrayList<String> tableNames = new ArrayList<String>();
 			for(int i = 0; i < tabs.size(); i++) {
 				String tableName = tabs.get(i).getName();
@@ -498,8 +548,8 @@ public class TableJoinDialog extends JFrame  {
 			return tableNames;
 		}
 		
-		private DefaultComboBoxModel generateModel(JComboBox exclude) {
-			DefaultComboBoxModel generatedModel = new DefaultComboBoxModel();
+		private DefaultComboBoxModel<String> generateModel(JComboBox<String> exclude) {
+			DefaultComboBoxModel<String> generatedModel = new DefaultComboBoxModel<>();
 			
 			ArrayList<String> tableNames = getTableIdentifiers();
 			
@@ -524,12 +574,12 @@ public class TableJoinDialog extends JFrame  {
 			return generatedModel;
 		}
 		
-		private boolean hasSelection(JComboBox comboBox) {
+		private boolean hasSelection(JComboBox<String> comboBox) {
 			return comboBox.getSelectedIndex() != -1;
 		}
 		
-		public void processChoice(JComboBox choiceUpdate, JComboBox choiceExclude) {
-			DefaultComboBoxModel updateModel = generateModel(choiceExclude);
+		public void processChoice(JComboBox<String> choiceUpdate, JComboBox<String> choiceExclude) {
+			DefaultComboBoxModel<String> updateModel = generateModel(choiceExclude);
 			boolean hadSelection = hasSelection(choiceUpdate);
 			Object selectedItem =  choiceUpdate.getSelectedItem();
 			choiceUpdate.setModel(updateModel);
@@ -553,20 +603,20 @@ public class TableJoinDialog extends JFrame  {
 	
 	private class ChoiceTableSelectListener implements ItemListener {
 			
-		public JComboBox mComboBoxToListenTo;
-		public JComboBox mComboBoxToListenToModify;
-		public JList mIncludeColumn;
-		public JList mExcludeColumn;
+		public JComboBox<String> mComboBoxToListenTo;
+		public JComboBox<String> mComboBoxToListenToModify;
+		public JList<String> mIncludeColumn;
+		public JList<String> mExcludeColumn;
 		
 		public JButton mIncludeButton;
 		public JButton mExcludeButton;
 		public JButton mIncludeAllButton;
 		public JButton mExcludeAllButton;
 		
-		public ChoiceTableSelectListener(JComboBox comboBoxToListenTo, 
-										 JComboBox comboBoxToListenToModify,
-										 JList includeColumn, 
-										 JList excludeColumn,
+		public ChoiceTableSelectListener(JComboBox<String> comboBoxToListenTo, 
+										 JComboBox<String> comboBoxToListenToModify,
+										 JList<String> includeColumn, 
+										 JList<String> excludeColumn,
 										 JButton includeAllButton,
 										 JButton excludeAllButton)
 		{
@@ -591,12 +641,12 @@ public class TableJoinDialog extends JFrame  {
                 
                 String[] columns = tab.getColumnIdentifers();
                 
-                DefaultListModel newExclude = new DefaultListModel(); 
+                DefaultListModel<String> newExclude = new DefaultListModel<>(); 
                 for(String column : columns) {
                 	newExclude.addElement(column);
                 }
                 mExcludeColumn.setModel(newExclude);
-                mIncludeColumn.setModel(new DefaultListModel());
+                mIncludeColumn.setModel(new DefaultListModel<>());
 
         		
         		mIncludeAllButton.setEnabled(true);
@@ -614,10 +664,10 @@ public class TableJoinDialog extends JFrame  {
 
 	private class ListTableButtonControlActionListener implements MouseListener {
 		
-		JList mList;
+		JList<String> mList;
 		JButton mButton; 
 		
-		public ListTableButtonControlActionListener(JList list, JButton btn){
+		public ListTableButtonControlActionListener(JList<String> list, JButton btn){
 			mList = list;
 			mButton = btn;
 		}
@@ -656,15 +706,15 @@ public class TableJoinDialog extends JFrame  {
 	
 	private class ButtonMoveControlListTableActionListener implements ActionListener {
 		
-		private JList mTo;
+		private JList<String> mTo;
 		private JButton mToButton;
 		private JButton mToButtonAll;
-		private JComboBox mToComboBox;
+		private JComboBox<String> mToComboBox;
 		
-		private JList mFrom;
+		private JList<String> mFrom;
 		private JButton mFromButton;
 		private JButton mFromButtonAll;	
-		private JComboBox mFromComboBox;
+		private JComboBox<String> mFromComboBox;
 		
 		boolean mMoveSelectedMode;
 
@@ -679,14 +729,14 @@ public class TableJoinDialog extends JFrame  {
 		}
 		
 		private ButtonMoveControlListTableActionListener(
-				JList from, 
+				JList<String> from, 
 				JButton fromBtn, 
 				JButton fromBtnAll, 
-				JComboBox fromComboBox, 
-				JList to, 
+				JComboBox<String> fromComboBox, 
+				JList<String> to, 
 				JButton toBtn, 
 				JButton toBtnAll, 
-				JComboBox toComboBox, 
+				JComboBox<String> toComboBox, 
 				boolean moveSelectedMode){
 
 			mFrom = from;
@@ -720,16 +770,16 @@ public class TableJoinDialog extends JFrame  {
 			
 		}
 		
-		private DefaultComboBoxModel addToComboBox(ListModel listMode, DefaultComboBoxModel comboBoxModel) {
+		private DefaultComboBoxModel<String> addToComboBox(ListModel<String> listMode, DefaultComboBoxModel<String> comboBoxModel) {
 			for(int i = 0; i < listMode.getSize(); i++) {
-				Object element = listMode.getElementAt(i);
+				String element = listMode.getElementAt(i);
 				comboBoxModel.addElement(element);
 			}
 			return comboBoxModel;
 		}
 		
-		private void insertIntoComboBox(JList exclude, JList include, JComboBox comboBox) {
-			DefaultComboBoxModel newModel = new DefaultComboBoxModel(); 
+		private void insertIntoComboBox(JList<String> exclude, JList<String> include, JComboBox<String> comboBox) {
+			DefaultComboBoxModel<String> newModel = new DefaultComboBoxModel<>(); 
 			newModel = addToComboBox(exclude.getModel(), newModel);
 			newModel = addToComboBox(include.getModel(), newModel);
 			comboBox.setModel(newModel);
@@ -740,9 +790,9 @@ public class TableJoinDialog extends JFrame  {
 			
 			if(isListEmpty(listTableAIncludeColumns) && isListEmpty(listTableBIncludeColumns)) {
 				comboBoxJoinOperationTableA.setEnabled(false);
-				comboBoxJoinOperationTableA.setModel(new DefaultComboBoxModel());
+				comboBoxJoinOperationTableA.setModel(new DefaultComboBoxModel<>());
 				comboBoxJoinOperationTableB.setEnabled(false);
-				comboBoxJoinOperationTableB.setModel(new DefaultComboBoxModel());
+				comboBoxJoinOperationTableB.setModel(new DefaultComboBoxModel<>());
 			} else {
 				comboBoxJoinOperationTableA.setEnabled(true);
 				insertIntoComboBox(listTableAIncludeColumns,listTableAExcludeColumns,comboBoxJoinOperationTableA);
@@ -765,17 +815,17 @@ public class TableJoinDialog extends JFrame  {
 		
 		private void moveSelected() {
 			
-			DefaultListModel newFromModel = new DefaultListModel(); 
-			DefaultListModel newToModel = new DefaultListModel(); 
+			DefaultListModel<String> newFromModel = new DefaultListModel<>(); 
+			DefaultListModel<String> newToModel = new DefaultListModel<>(); 
 			
 			int[] selectedIdx = mFrom.getSelectedIndices();
 			
-			ListModel oldFromModel = mFrom.getModel();
+			ListModel<String> oldFromModel = mFrom.getModel();
 			
 			// add all existing cells to the to new to model
-			ListModel oldToModel = mTo.getModel();
+			ListModel<String> oldToModel = mTo.getModel();
 			for(int i = 0; i < oldToModel.getSize(); i++) {
-				Object element = oldToModel.getElementAt(i);
+				String element = oldToModel.getElementAt(i);
 				newToModel.addElement(element);
 			}
 			
@@ -783,7 +833,7 @@ public class TableJoinDialog extends JFrame  {
 			// add all non-selected cells to the new from model
 			int j = 0;
 			for(int i = 0; i < oldFromModel.getSize(); i++) {
-				Object element = oldFromModel.getElementAt(i);
+				String element = oldFromModel.getElementAt(i);
 				
 				if(j < selectedIdx.length) {
 					if(i == selectedIdx[j]) {
@@ -802,22 +852,22 @@ public class TableJoinDialog extends JFrame  {
 		}
 		
 		private void moveAll() {
-			DefaultListModel newFromModel = new DefaultListModel(); 
-			DefaultListModel newToModel = new DefaultListModel(); 
+			DefaultListModel<String> newFromModel = new DefaultListModel<>(); 
+			DefaultListModel<String> newToModel = new DefaultListModel<>(); 
 			
-			ListModel oldFromModel = mFrom.getModel();
-			ListModel oldToModel = mTo.getModel();
+			ListModel<String> oldFromModel = mFrom.getModel();
+			ListModel<String> oldToModel = mTo.getModel();
 			
 			// all all elements from old to model to new to model
 			for(int i = 0; i < oldToModel.getSize(); i++) {
-				Object element = oldToModel.getElementAt(i);
+				String element = oldToModel.getElementAt(i);
 				newToModel.addElement(element);
 			}
 			
 			
 			// all all elements from old from model to new model 
 			for(int i = 0; i < oldFromModel.getSize(); i++) {
-				Object element = oldFromModel.getElementAt(i);
+				String element = oldFromModel.getElementAt(i);
 				newToModel.addElement(element);
 			}
 			
@@ -830,17 +880,17 @@ public class TableJoinDialog extends JFrame  {
 			return mToComboBox != null;
 		}
 		
-		private void insertListIntoComboBoxModel(JList list, JComboBox comboBox) {
+		private void insertListIntoComboBoxModel(JList<String> list, JComboBox<String> comboBox) {
 			
 			if(isListEmpty(list)) {
 				comboBox.setEnabled(false);
-				comboBox.setModel(new DefaultComboBoxModel());
+				comboBox.setModel(new DefaultComboBoxModel<>());
 			} else {
 				comboBox.setEnabled(true);
-				ListModel oldListModel = list.getModel();
-				DefaultComboBoxModel newComboBoxModel = new DefaultComboBoxModel();
+				ListModel<String> oldListModel = list.getModel();
+				DefaultComboBoxModel<String> newComboBoxModel = new DefaultComboBoxModel<>();
 				for(int i = 0; i < oldListModel.getSize(); i++) {
-					Object element = oldListModel.getElementAt(i);
+					String element = oldListModel.getElementAt(i);
 					newComboBoxModel.addElement(element);
 				}
 				
@@ -852,7 +902,7 @@ public class TableJoinDialog extends JFrame  {
 			
 		}
 		
-		private boolean isListEmpty(JList list) {
+		private boolean isListEmpty(JList<String> list) {
 			return list.getModel().getSize() < 1; 
 		}
 		
@@ -860,12 +910,12 @@ public class TableJoinDialog extends JFrame  {
 	
 	private class ChoiceJoinOperationItemListener implements ItemListener {
 		
-		JComboBox mComboBoxA;
-		JComboBox mComboBoxB;
-		JComboBox mComboBoxJoinType;
+		JComboBox<String> mComboBoxA;
+		JComboBox<String> mComboBoxB;
+		JComboBox<String> mComboBoxJoinType;
 		JButton mBtnAddConstraint;
 		
-		ChoiceJoinOperationItemListener(JComboBox comboBoxA, JComboBox comboBoxB, JButton btnAddConstraint, JComboBox comboBoxJoinType){
+		ChoiceJoinOperationItemListener(JComboBox<String> comboBoxA, JComboBox<String> comboBoxB, JButton btnAddConstraint, JComboBox<String> comboBoxJoinType){
 			mComboBoxA = comboBoxA;
 			mComboBoxB = comboBoxB;
 			mBtnAddConstraint = btnAddConstraint;
@@ -893,11 +943,11 @@ public class TableJoinDialog extends JFrame  {
 	
 	private class ChoiceListJoinType implements ActionListener {
 		
-		private JList mListIncludeColumnsA;
-		private JList mListIncludeColumnsB;
-		private JComboBox mComboBoxJoinType; 
+		private JList<String> mListIncludeColumnsA;
+		private JList<String> mListIncludeColumnsB;
+		private JComboBox<String> mComboBoxJoinType; 
 		
-		public ChoiceListJoinType(JList includeA, JList includeB, JComboBox joinType){
+		public ChoiceListJoinType(JList<String> includeA, JList<String> includeB, JComboBox<String> joinType){
 			mListIncludeColumnsA = includeA;
 			mListIncludeColumnsB = includeB;
 			mComboBoxJoinType = joinType; 
@@ -1027,12 +1077,12 @@ public class TableJoinDialog extends JFrame  {
 			return mDatabaseTabbedPane.getTab(selectedA);
 		}
 		
-		String[] getElements(ListModel listModel) {
+		String[] getElements(ListModel<String> listModel) {
 			
 			int size = listModel.getSize();
 			String[] elements = new String[size];
 			for(int i = 0; i < size; i++) {
-				String element = (String) listModel.getElementAt(i);
+				String element = listModel.getElementAt(i);
 				elements[i] = element; 
 			}
 			
@@ -1041,7 +1091,7 @@ public class TableJoinDialog extends JFrame  {
 		
 		String[] getTabASelect() {
 			Tab tabA = getTabA();
-			ListModel aModel = listTableAIncludeColumns.getModel();
+			ListModel<String> aModel = listTableAIncludeColumns.getModel();
 			String[] aSelect = getElements(aModel);
 			return aSelect; 
 		}
@@ -1070,7 +1120,7 @@ public class TableJoinDialog extends JFrame  {
 		
 		String[] getTabBSelect() {
 			Tab tabB = getTabB();
-			ListModel bModel = listTableBIncludeColumns.getModel();
+			ListModel<String> bModel = listTableBIncludeColumns.getModel();
 			String[] bSelect = getElements(bModel);
 			return bSelect; 
 		}
@@ -1125,19 +1175,19 @@ public class TableJoinDialog extends JFrame  {
 		btnTableBExcludeAll.setEnabled(false);
 		
 		// Stage 3 
-		this.listTableAExcludeColumns.setModel(new DefaultListModel());
-		this.listTableAIncludeColumns.setModel(new DefaultListModel());
-		this.listTableBExcludeColumns.setModel(new DefaultListModel());
-		this.listTableBIncludeColumns.setModel(new DefaultListModel());
+		this.listTableAExcludeColumns.setModel(new DefaultListModel<>());
+		this.listTableAIncludeColumns.setModel(new DefaultListModel<>());
+		this.listTableBExcludeColumns.setModel(new DefaultListModel<>());
+		this.listTableBIncludeColumns.setModel(new DefaultListModel<>());
 		
 		// Stage 4
 		choiceJoinOperationJoinType.setSelectedIndex(-1);
 		choiceJoinOperationJoinType.setEnabled(false);
 		tableJoinConstraints.setModel(new DefaultTableModel());
-		comboBoxJoinOperationTableA.setModel(new DefaultComboBoxModel());
+		comboBoxJoinOperationTableA.setModel(new DefaultComboBoxModel<>());
 		comboBoxJoinOperationTableA.setSelectedIndex(-1);
 		comboBoxJoinOperationTableA.setEnabled(false);
-		comboBoxJoinOperationTableB.setModel(new DefaultComboBoxModel());
+		comboBoxJoinOperationTableB.setModel(new DefaultComboBoxModel<>());
 		comboBoxJoinOperationTableB.setSelectedIndex(-1);
 		comboBoxJoinOperationTableB.setEnabled(false);
 		btnJoinOperationAddConstraint.setEnabled(false);
@@ -1172,9 +1222,9 @@ public class TableJoinDialog extends JFrame  {
 	private ButtonMoveControlListTableActionListener mButtonTableBIncludeAllControlListActionListener;
 	private ButtonMoveControlListTableActionListener mButtonTableBExcludeAllControlListActionListener; 
 	
-	private JComboBox mComboBoxJoinTypeItemListener;
-	private JComboBox mComboBoxJoinOperationTableAItemListener;
-	private JComboBox mComboBoxJoinOperationTableBActionListener;
+	private JComboBox<String> mComboBoxJoinTypeItemListener;
+	private JComboBox<String> mComboBoxJoinOperationTableAItemListener;
+	private JComboBox<String> mComboBoxJoinOperationTableBActionListener;
 	
 	private ChoiceJoinOperationItemListener mComboBoxJoinOperationTableItemListener;
 
@@ -1240,30 +1290,33 @@ public class TableJoinDialog extends JFrame  {
 		@Override
 		public void actionPerformed(ActionEvent e) {
 			int[] rows = tableJoinConstraints.getSelectedRows();
-			if(rows.length < 0)
+			if (rows.length == 0)
 				return;
-			
+
 			TableModel oldTableModel = tableJoinConstraints.getModel();
-			DefaultTableModel newTableModel = new DefaultTableModel();
-			for(int iRow = 0; iRow < oldTableModel.getRowCount(); iRow++) {
-				if(!contains(iRow, rows)) {
-					Object[] newRow = new Object[oldTableModel.getColumnCount()];
-					for(int iCol = 0; iCol < oldTableModel.getColumnCount(); iCol++) {
-						Object cell = oldTableModel.getValueAt(iRow, iCol);
-						newRow[iCol] = newRow;
+			Object[] columnNames = new Object[oldTableModel.getColumnCount()];
+			for (int iCol = 0; iCol < columnNames.length; iCol++) {
+				columnNames[iCol] = oldTableModel.getColumnName(iCol);
+			}
+			DefaultTableModel newTableModel = new DefaultTableModel(columnNames, 0);
+			for (int iRow = 0; iRow < oldTableModel.getRowCount(); iRow++) {
+				int modelRow = iRow;
+				if (!contains(tableJoinConstraints.convertRowIndexToView(modelRow), rows)) {
+					Object[] newRow = new Object[columnNames.length];
+					for (int iCol = 0; iCol < columnNames.length; iCol++) {
+						newRow[iCol] = oldTableModel.getValueAt(modelRow, iCol);
 					}
 					newTableModel.addRow(newRow);
 				}
 			}
 			tableJoinConstraints.setModel(newTableModel);
-			
-			boolean enableJoinTable = false;
-			enableJoinTable = newTableModel.getRowCount() > 0;
-			txtFieldNameTableNewTableName.setEnabled(enableJoinTable);
-			btnJoinTable.setEnabled(enableJoinTable);
-			
-	}
 
+			boolean enableJoinTable = newTableModel.getRowCount() > 0;
+			tableJoinConstraints.setEnabled(enableJoinTable);
+			txtFieldNameTableNewTableName.setEnabled(enableJoinTable);
+			btnJoinTable.setEnabled(enableJoinTable && !txtFieldNameTableNewTableName.getText().isEmpty());
+			btnJoinOperationRemoveSelected.setEnabled(false);
+		}
 	}
 	
 	void init() {

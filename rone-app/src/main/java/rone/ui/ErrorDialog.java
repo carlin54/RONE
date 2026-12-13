@@ -21,23 +21,38 @@ import java.awt.Font;
 import java.awt.event.ActionListener;
 import java.awt.event.ActionEvent;
 
+/** A window that shows an error message, with the stack trace behind a "Show Details" button. */
 public class ErrorDialog {
 	
-	public static String stackTraceToString(StackTraceElement[] stackTraceElements) {
-		String stackTraceAsString = new String();
-		for(int i = 0; i < stackTraceElements.length; i++) {
-			StackTraceElement stackTraceElement = stackTraceElements[i];
-			stackTraceAsString += stackTraceElement.toString() + "\r\n";
-		}
-		return stackTraceAsString;
+	/** The full stack trace, including causes. */
+	public static String stackTraceToString(Throwable throwable) {
+		java.io.StringWriter out = new java.io.StringWriter();
+		throwable.printStackTrace(new java.io.PrintWriter(out));
+		return out.toString();
 	}
-	
-	@SuppressWarnings("static-access")
-	ErrorDialog(Exception e){
-		
-		String stackTraceToString = stackTraceToString(e.getStackTrace()); 
-		 
+
+	/** A one-line description: the message, or the exception type if it has none. */
+	public static String describe(Throwable throwable) {
+		String message = throwable.getMessage();
+		if (message == null || message.isBlank()) {
+			return throwable.getClass().getSimpleName();
+		}
+		return message.lines().findFirst().orElse(message);
+	}
+
+	private final JFrame mFrame;
+
+	public JFrame getFrame() {
+		return mFrame;
+	}
+
+	ErrorDialog(Throwable e){
+
+		String stackTraceToString = stackTraceToString(e);
+
 		final JFrame f = new JFrame();
+		mFrame = f;
+		f.setName("errorDialog");
 		Icon errorIcon = UIManager.getIcon("OptionPane.errorIcon");
 		
 		GridBagLayout gridBagLayout = new GridBagLayout();
@@ -130,19 +145,17 @@ public class ErrorDialog {
 		
 		final JTextArea exceptionTextArea = new JTextArea();
 		exceptionTextArea.setFont(new Font("Tahoma", Font.PLAIN, 12));
+		exceptionTextArea.setName("errorStackTrace");
+		exceptionTextArea.setEditable(false);
 		scrollPaneExceptionTextArea.setViewportView(exceptionTextArea);
 		
-		String title = e.getClass().toString();
-		int index = title.lastIndexOf('.');
-		if(index != -1 && index+1 < title.length()) {
-			title = title.substring(index+1);
-			f.setTitle("Exception Thrown: " + title);
-		}
+		f.setTitle("Exception Thrown: " + e.getClass().getSimpleName());
 		
 
 		lblExceptionType.setForeground(Color.RED);
 		
-		lblExceptionTypeDescription.setText(e.getMessage().toString());
+		lblExceptionTypeDescription.setText(describe(e));
+		lblExceptionTypeDescription.setName("errorMessage");
 		lblExceptionTypeDescription.setForeground(Color.RED);
 		lblExceptionTypeDescription.setHorizontalAlignment(SwingConstants.LEFT);
 		
@@ -163,7 +176,8 @@ public class ErrorDialog {
 		gbl_panelDetailsPanel.rowWeights = new double[]{0.0, Double.MIN_VALUE};
 		panelDetailsPanel.setLayout(gbl_panelDetailsPanel);
 		
-		final JButton btnShowDetails = new JButton("Show Detail (↓)");
+		final JButton btnShowDetails = new JButton("Show Details (↓)");
+		btnShowDetails.setName("errorDetails");
 		btnShowDetails.setHorizontalAlignment(SwingConstants.RIGHT);
 		btnShowDetails.setFont(new Font("Tahoma", Font.PLAIN, 12));
 		GridBagConstraints gbc_btnShowDetails = new GridBagConstraints();
@@ -174,6 +188,7 @@ public class ErrorDialog {
 		panelDetailsPanel.add(btnShowDetails, gbc_btnShowDetails);
 		
 		JButton btnClose = new JButton("Close");
+		btnClose.setName("errorClose");
 		btnClose.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent arg0) {
 				f.dispose();
@@ -186,7 +201,7 @@ public class ErrorDialog {
 		gbc_btnClose.gridy = 0;
 		panelDetailsPanel.add(btnClose, gbc_btnClose);
 		
-		f.setDefaultCloseOperation(f.DISPOSE_ON_CLOSE);
+		f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
 		f.setVisible(true);
 		f.setResizable(false);

@@ -1,3 +1,20 @@
+/*
+ * RONE
+ * Copyright (C) [2021] [Carlin. R. Connell]
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 package rone.ui;
 
 import java.awt.BasicStroke;
@@ -8,20 +25,25 @@ import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Image;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.stream.IntStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
-import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -38,1501 +60,894 @@ import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicButtonUI;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
-import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 
 import rone.filemanager.Database;
-import rone.filemanager.FileManager;
+import rone.plugins.Search;
 import rone.plugins.Selection;
 
-
-
+/**
+ * The tabbed area of the main window. Each tab shows one table stored in the
+ * {@link Database}. Tabs are filled in three ways: imported data, search plugin results
+ * (filled in the background as results arrive) and joins of two other tabs (run once
+ * both inputs are ready).
+ */
 public class DatabaseTabbedPane extends JTabbedPane {
-	
-	private static final long serialVersionUID = 845770918437336262L;
-	ArrayList<Tab> mDatabaseTabs; 
-	SearchThreadManager mSearchThreadManager; 
-	JoinOperationThreadManager mJoinOperationThreadManager;
-	
-	public DatabaseTabbedPane(int position){
-		super(position);
-		
-		mDatabaseTabs = new ArrayList<Tab>();
-		
-		mSearchThreadManager = new SearchThreadManager();
-		mSearchThreadManager.start();
-		
-		mJoinOperationThreadManager = new JoinOperationThreadManager();
-		mJoinOperationThreadManager.start();
-		
-	}
-	
-	@SuppressWarnings("deprecation")
-	protected void finalize ()
-	{  
-		mSearchThreadManager.end();
-		mJoinOperationThreadManager.end();
 
-		try {
-			mSearchThreadManager.join();
-		} catch (InterruptedException e) {
-			mSearchThreadManager.stop();
-			MainWindow.showError(e);
-		}
-		
-		try {
-			mJoinOperationThreadManager.join();
-		} catch (InterruptedException e) {
-			mJoinOperationThreadManager.stop();
-			MainWindow.showError(e);
-		}
-	}  
-	
-	public boolean isUniqueTabName(String name) {
-		return indexOfTab(name) == -1;
+	private static final long serialVersionUID = 845770918437336262L;
+
+	private final transient Database mDatabase;
+	private final List<Tab> mDatabaseTabs = new CopyOnWriteArrayList<>();
+	private final transient ExecutorService mJoinExecutor = Executors.newSingleThreadExecutor(daemonThreads("rone-join"));
+	private transient Consumer<Exception> mErrorHandler = MainWindow::showError;
+
+	public DatabaseTabbedPane(int position) {
+		this(position, Database.getInstance());
 	}
-	
+
+	public DatabaseTabbedPane(int position, Database database) {
+		super(position);
+		mDatabase = Objects.requireNonNull(database, "database");
+	}
+
+	static java.util.concurrent.ThreadFactory daemonThreads(String prefix) {
+		AtomicInteger count = new AtomicInteger();
+		return runnable -> {
+			Thread thread = new Thread(runnable, prefix + "-" + count.incrementAndGet());
+			thread.setDaemon(true);
+			return thread;
+		};
+	}
+
+	/** Where background errors (failed joins, failed searches) are reported. */
+	public void setErrorHandler(Consumer<Exception> errorHandler) {
+		mErrorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
+	}
+
+	private void reportError(Exception e) {
+		mErrorHandler.accept(e);
+	}
+
+	public Database getDatabase() {
+		return mDatabase;
+	}
+
+	public boolean isUniqueTabName(String name) {
+		return getTab(name) == null;
+	}
+
+	/** {@code name}, or {@code name (1)}, {@code name (2)}... if a tab already has that name. */
 	public String makeSafeTabName(String name) {
-		String uniqueName = new String(name);
-		Integer i = 1;
-		while(!isUniqueTabName(uniqueName)) {
-			uniqueName = name + " (" + i.toString() + ")";
-			i = i + 1;
+		String base = name == null || name.isBlank() ? "Table" : name.trim();
+		String uniqueName = base;
+		int i = 1;
+		while (!isUniqueTabName(uniqueName)) {
+			uniqueName = base + " (" + i + ")";
+			i++;
 		}
 		return uniqueName;
 	}
-	
-	public String[] makeSafeColumnIdentifers(String[] columnIdentifiers) {
-		return columnIdentifiers;
-	}
-	
-	public void removeTab(Tab removeTab) {
-		mJoinOperationThreadManager.removeTab(removeTab);
-		mSearchThreadManager.removeTab(removeTab);
-		remove(removeTab);
-		mDatabaseTabs.remove(removeTab);
-	}
-	
-	public void addTab(String tabName, String[] columnIdentifiers, int[] primaryKeys, ArrayList<Object[]> rows) throws SQLException {
-		
-		Database.Table databaseTable = Database.getInstance().createTable(tabName, columnIdentifiers, new int[]{});
-		
-		String safeTableName = makeSafeTabName(tabName);
-		String[] safeColumnIdentifers = makeSafeColumnIdentifers(columnIdentifiers);
-		
-		Tab tab = new Tab(safeTableName, safeColumnIdentifers);
+
+	/**
+	 * Adds a tab holding the given rows. Must be called on the Swing event thread.
+	 *
+	 * @param primaryKeys ignored; kept for source compatibility
+	 * @return the new tab
+	 */
+	public Tab addTab(String tabName, String[] columnIdentifiers, int[] primaryKeys, List<Object[]> rows) throws SQLException {
+		Database.Table databaseTable = mDatabase.createTable(tabName, columnIdentifiers);
+		try {
+			databaseTable.insertRows(rows);
+		} catch (SQLException | RuntimeException e) {
+			mDatabase.removeTable(databaseTable);
+			throw e;
+		}
+		Tab tab = new Tab(makeSafeTabName(tabName), columnIdentifiers);
 		tab.setTable(databaseTable);
-		tab.insertRows(rows);
-		tab.updateModel();
-		tab.setStatus(Tab.Status.AVALIABLE);
-		
-		Tab.ButtonTabComponent.TabButton tabButton = tab.getTabButton();
-		TabCloseActionListener tabCloseActionListener = new TabCloseActionListener(tab);
-		tabButton.addActionListener(tabCloseActionListener);
-		
+		tab.reloadFromDatabase();
+		tab.setStatus(Tab.Status.AVAILABLE);
 		addTab(tab);
-		
+		return tab;
 	}
-	
+
+	/** Adds a tab (already set up) and selects it. */
+	public void addTab(Tab tab) {
+		mDatabaseTabs.add(tab);
+		tab.mOwner = this;
+		addTab(tab.getName(), tab);
+		int index = indexOfComponent(tab);
+		setTabComponentAt(index, tab.getHeader());
+		tab.getTabButton().addActionListener(e -> removeTab(tab));
+		setSelectedIndex(index);
+	}
+
+	/**
+	 * Closes a tab: stops its search or join, drops its table, and also closes any join
+	 * still waiting on it.
+	 */
+	public void removeTab(Tab removeTab) {
+		if (!mDatabaseTabs.remove(removeTab)) {
+			return;
+		}
+		removeTab.cancelWork();
+		remove(removeTab);
+		try {
+			mDatabase.removeTable(removeTab.getDatabaseTable());
+		} catch (SQLException e) {
+			reportError(e);
+		}
+		for (Tab dependant : new ArrayList<>(mDatabaseTabs)) {
+			if (dependant.dependsOn(removeTab)) {
+				removeTab(dependant);
+			}
+		}
+	}
+
+	/** Closes every tab and stops background work. */
+	public void closeAll() {
+		for (Tab tab : new ArrayList<>(mDatabaseTabs)) {
+			removeTab(tab);
+		}
+	}
+
+	/** Stops background threads. The pane cannot run joins afterwards. */
+	public void shutdown() {
+		closeAll();
+		mJoinExecutor.shutdownNow();
+	}
+
 	public boolean isEmpty() {
-		return this.getTabCount() == 0;
+		return mDatabaseTabs.isEmpty();
 	}
-	
-	public boolean hasSelection() {
-		Tab tab = this.getActiveTab();
-		return tab != null ? tab.hasSelection() : false;
-	}
-	
-	public boolean hasActiveTab() {
-		return this.getActiveTab() != null;
-	}
-	
-	public String[] getSelectedColumns() {
-		
-		if(this.hasActiveTab()) {
-			return this.getActiveTab().getSelectedColumnIdentifers();
-		}else {
-			return null;
-		}
-		
-	}
-	
-	public ArrayList<Object[]> getSelectedRows(){
-		if(this.hasActiveTab()) {
-			return this.getActiveTab().getSelectedRows();
-		}else {
-			return null;
-		}
-	}
-	
-	public Selection getSelection() {
-		return new Selection(this.getSelectedColumns(), this.getSelectedRows());
-	}
-	
-	public void addSearch(rone.plugins.Search search) throws SQLException {
-		
-		String tableName = search.getTitle();
-		String safeTableName = makeSafeTabName(tableName);
-		String[] columnIdentifiers = search.getColumnIdentifers();
-		String[] safeColumnIdentifiers = makeSafeColumnIdentifers(columnIdentifiers);
-		
-		Database.Table tabTable 
-			= Database.getInstance().createTable(safeTableName, safeColumnIdentifiers, new int[] {});
-		
-		Tab resultsTab = new Tab(safeTableName, safeColumnIdentifiers);
-		resultsTab.setStatus(Tab.Status.SEARCHING);
-		resultsTab.setTable(tabTable);
-		addTab(resultsTab);
-		
-		
-		Tab.ButtonTabComponent.TabButton tabButton = resultsTab.getTabButton();
-		TabCloseActionListener tabCloseActionListener = new TabCloseActionListener(resultsTab);
-		tabButton.addActionListener(tabCloseActionListener);
-		
-		SearchOperation seachOperation = new SearchOperation(search, resultsTab);
-		mSearchThreadManager.addSearch(seachOperation);
-	}
-	
-	public ArrayList<Tab> getTabs() {
-    	return this.mDatabaseTabs;
-    }
-	
-    private class JoinOperation
-    {
-		
-		private Tab mTabC;
-		
-		private Tab getTabC() {
-			return mTabC;
-		}
-		
-		private void setTabC(Tab tabC) {
-			this.mTabC = tabC;
-		}
-		
-		private Tab getTabA() {
-			return mTabA;
-		}
-		
-		private void setTabA(Tab mTabA) {
-			this.mTabA = mTabA;
-		}
-		
-		private int[] getSelectA() {
-			return mSelectA;
-		}
-		
-		private void setSelectA(int[] mTabASelect) {
-			this.mSelectA = mTabASelect;
-		}
-		
-		private int[] getKeyA() {
-			return mKeyA;
-		}
-		
-		private void setKeyA(int[] mTabAJoin) {
-			this.mKeyA = mTabAJoin;
-		}
-		
-		private Tab getTabB() {
-			return mTabB;
-		}
-		
-		private void setTabB(Tab mTabB) {
-			this.mTabB = mTabB;
-		}
-		
-		private int[] getSelectB() {
-			return mSelectB;
-		}
-		
-		private void setSelectB(int[] mTabBSelect) {
-			this.mSelectB = mTabBSelect;
-		}
-		
-		private int[] getKeyB() {
-			return mKeyB;
-		}
-		
-		private void setKeyB(int[] mTabBJoin) {
-			this.mKeyB = mTabBJoin;
-		}
-		
-		private void setJoinType(Database.Join.Type joinType) {
-			mJoinType = joinType;
-		}
-		
-		private Database.Join.Type getJoinType() {
-			return mJoinType;
-		}
-		
-		private Tab mTabA;
-		private int[] mSelectA;
-		private int[] mKeyA;
-		private Tab mTabB;
-		private int[] mSelectB;
-		private int[] mKeyB;
-		private Database.Join.Type mJoinType;
-		
-    	public JoinOperation
-    	(
-    			Tab tabA, int[] selectA,int[] keyA,
-    			Tab tabB, int[] selectB, int[] keyB,
-    			Database.Join.Type joinType,
-    			Tab tabC)
-    	{
-    		setTabA(tabA);
-    		setSelectA(selectA);
-    		setKeyA(keyA);
-    		setTabB(tabB);
-    		setSelectB(selectB);
-    		setKeyB(keyB);
-    		setJoinType(joinType);
-    		setTabC(tabC);
-    	}
-    	
-    	
-    }
-    
-    private class JoinOperationThreadManager extends Thread {
-    	private CopyOnWriteArrayList<JoinOperation> mJoinOperations;
-    	private final Object mWakeLock; 
-    	private Boolean mWake; 
-    	private Boolean mEndThread; 
-    	
-    	public JoinOperationThreadManager(){
-    		mWake = false;
-    		mWakeLock = new Object();
-    		mEndThread = false; 
-    		mJoinOperations = new CopyOnWriteArrayList<JoinOperation>();
-    	}
-    	
-    	public void addJoinOperation(JoinOperation joinOperation) {
-    		
-    		mJoinOperations.add(joinOperation);
-    		synchronized (mWakeLock) {
-    			mWake = true; 
-    			mWakeLock.notify();
-    		}
-    	}
-    	
-		public boolean finishing() {
-			return mEndThread;
-		}
-    	
-		public void end() {
-			mJoinOperations.clear();
-			this.mEndThread = true;
-			synchronized (mWakeLock) {
-				mWake = true; 
-				mWakeLock.notify();
-    		}
-		}
-			
-		private void executeJoinOperations()
-		{
-			for(JoinOperation joinOperation : mJoinOperations) {
-				Tab tabA = joinOperation.getTabA();
-				Tab tabB = joinOperation.getTabB();
-				if(tabA.hasDataAvaliable() && tabB.hasDataAvaliable()) {
-					Tab tabC = joinOperation.getTabC();	
-					
-					Database.Table aTable = tabA.getDatabaseTable();
-					int[] aSelect = joinOperation.getSelectA();
-					int[] aKey = joinOperation.getKeyA();
-					
-					Database.Table bTable = tabB.getDatabaseTable();
-					int[] bSelect = joinOperation.getSelectB();
-					int[] bKey = joinOperation.getKeyB();
-					
-					Database.Join.Type joinType = joinOperation.getJoinType();
-					Database.Join join = Database.getInstance().createJoin(aTable, aSelect, aKey, bTable, bSelect, bKey, joinType);
-					Database.Table databaseTable = null;
-					try {
-						databaseTable = Database.getInstance().joinAndCreate(tabC.getName(), join);
-					} catch (SQLException e) {
-						MainWindow.showError(e);
-					}
-					
-					tabC.setTable(databaseTable);
-					tabC.setStatus(Tab.Status.AVALIABLE);
-					
-					mJoinOperations.remove(joinOperation);
-				}
-				
-			}
-			
-		}
-		
-		private void removeTab(Tab removeTab) {
-			for(int i = 0; i < mJoinOperations.size(); i++) {
-				JoinOperation joinOperation = mJoinOperations.get(i);
-				Tab a = joinOperation.getTabA(); // depends
-				Tab b = joinOperation.getTabB(); // depends
-				Tab c = joinOperation.getTabC();
-				
-				// produces
-				if(a.equals(removeTab) || b.equals(removeTab)) {
-					mJoinOperations.remove(joinOperation);
-					DatabaseTabbedPane.this.removeTab(c);
-				}
-				
-				// is product
-				if(c.equals(removeTab)){
-					mJoinOperations.remove(joinOperation);
-					DatabaseTabbedPane.this.removeTab(c);
-				}
-				
-			}
-			
-			
-		}
-		
-		private void waitForLock() throws InterruptedException {
-			synchronized (mWakeLock) {
-				while(!mWake) {
-					mWakeLock.wait();
-				}
-				mWake = false; 
-				mWakeLock.notifyAll();
-			}
-		}
-		
-    	public void run() {
-    		
-    		while(!finishing()) {
-    			try {
-    				waitForLock();
-	    			executeJoinOperations();
-	    			
-	    		} catch (InterruptedException e) {
-	    			MainWindow.showError(e);
-	    		}
-    		}
-    	}
-    	
-    }
-    
-    public Tab getTab(String tabName) {
-    	for(Tab tab : this.mDatabaseTabs) {
-    		if(tab.getName().equals(tabName))
-    			return tab;
-    	}
-    	return null;
-    }
-    
-    public class TabCloseActionListener implements ActionListener {
-    	
-    	Tab mTab; 
-    	TabCloseActionListener(Tab tab){
-    		mTab = tab;
-    	}
-    	
-		@Override
-		public void actionPerformed(ActionEvent arg0) {
-			removeTab(mTab);
-		}
-    	
-    }
-    
+
 	public boolean hasTab() {
 		return !mDatabaseTabs.isEmpty();
 	}
-    
-    public Tab getActiveTab() {
-    	int i = this.getSelectedIndex();
-    	if(i < 0 || i > this.mDatabaseTabs.size()-1)
-    		return null;
-    	
-    	return this.mDatabaseTabs.get(i);
-    }
-    
-    static public class Tab extends JScrollPane {
-    	
+
+	public boolean hasSelection() {
+		Tab tab = getActiveTab();
+		return tab != null && tab.hasSelection();
+	}
+
+	public boolean hasActiveTab() {
+		return getActiveTab() != null;
+	}
+
+	public String[] getSelectedColumns() {
+		Tab tab = getActiveTab();
+		return tab == null ? new String[0] : tab.getSelectedColumnIdentifers();
+	}
+
+	public ArrayList<Object[]> getSelectedRows() {
+		Tab tab = getActiveTab();
+		return tab == null ? new ArrayList<>() : tab.getSelectedRows();
+	}
+
+	/** The selected cells of the active tab, as passed to search plugins. */
+	public Selection getSelection() {
+		return new Selection(getSelectedColumns(), getSelectedRows());
+	}
+
+	/** Tabs in the order they were added. */
+	public List<Tab> getTabs() {
+		return Collections.unmodifiableList(new ArrayList<>(mDatabaseTabs));
+	}
+
+	public Tab getTab(String tabName) {
+		for (Tab tab : mDatabaseTabs) {
+			if (tab.getName().equals(tabName)) {
+				return tab;
+			}
+		}
+		return null;
+	}
+
+	public Tab getActiveTab() {
+		Component selected = getSelectedComponent();
+		return selected instanceof Tab ? (Tab) selected : null;
+	}
+
+	// -------------------------------------------------------------------------------
+	// Searches
+	// -------------------------------------------------------------------------------
+
+	/**
+	 * Starts a plugin search in a new tab. The search's requests are split into batches of
+	 * {@link Search#getMaximumSearchSize()} and run on {@link Search#getThreadPoolSize()}
+	 * threads. Results are added to the tab as each batch finishes.
+	 */
+	public Tab addSearch(Search search) throws SQLException {
+		String[] columns = search.getColumnIdentifers();
+		Database.Table table = mDatabase.createTable(search.getTitle(), columns);
+		Tab tab = new Tab(makeSafeTabName(search.getTitle()), columns);
+		tab.setTable(table);
+		tab.setStatus(Tab.Status.SEARCHING);
+		addTab(tab);
+		tab.startSearch(search);
+		return tab;
+	}
+
+	// -------------------------------------------------------------------------------
+	// Joins
+	// -------------------------------------------------------------------------------
+
+	/**
+	 * Adds a tab that will hold the join of two tabs. The join runs in the background as
+	 * soon as both tabs have their data (searches may still be running).
+	 *
+	 * @param selectA column names of tab A to keep
+	 * @param keyA    column names of tab A that must equal the matching entry of {@code keyB}
+	 */
+	public Tab addJoinOperations(String tableName,
+			Tab tabA, String[] selectA, String[] keyA,
+			Tab tabB, String[] selectB, String[] keyB,
+			Database.Join.Type joinType) {
+		int[] aSelect = tabA.getColumnSelect(selectA);
+		int[] aKey = tabA.getColumnSelect(keyA);
+		int[] bSelect = tabB.getColumnSelect(selectB);
+		int[] bKey = tabB.getColumnSelect(keyB);
+
+		String[] columns = concatenate(selectA, selectB);
+		Tab tabC = new Tab(makeSafeTabName(tableName), columns);
+		tabC.setStatus(Tab.Status.WAITING);
+		tabC.mInputs = Arrays.asList(tabA, tabB);
+		addTab(tabC);
+
+		CompletableFuture<Void> work = CompletableFuture
+				.allOf(tabA.mReady, tabB.mReady)
+				.thenApplyAsync(ignored -> {
+					try {
+						Database.Join join = mDatabase.createJoin(tabA.getDatabaseTable(), aSelect, aKey,
+								tabB.getDatabaseTable(), bSelect, bKey, joinType);
+						return mDatabase.joinAndCreate(tabC.getName(), join);
+					} catch (SQLException e) {
+						throw new java.util.concurrent.CompletionException(e);
+					}
+				}, mJoinExecutor)
+				.thenAccept(table -> SwingUtilities.invokeLater(() -> {
+					if (!mDatabaseTabs.contains(tabC)) {
+						dropQuietly(table);
+						return;
+					}
+					tabC.setTable(table);
+					tabC.reloadFromDatabase();
+					tabC.setStatus(Tab.Status.AVAILABLE);
+				}));
+		work.exceptionally(error -> {
+			if (!(error instanceof java.util.concurrent.CancellationException)
+					&& !(error.getCause() instanceof java.util.concurrent.CancellationException)) {
+				Throwable cause = error.getCause() != null ? error.getCause() : error;
+				SwingUtilities.invokeLater(() -> {
+					tabC.setStatus(Tab.Status.FAILED);
+					reportError(cause instanceof Exception ? (Exception) cause : new RuntimeException(cause));
+				});
+			}
+			return null;
+		});
+		tabC.mWork = work;
+		return tabC;
+	}
+
+	private void dropQuietly(Database.Table table) {
+		try {
+			mDatabase.removeTable(table);
+		} catch (SQLException e) {
+			// The tab is gone; nothing to tell the user.
+		}
+	}
+
+	private static String[] concatenate(String[] a, String[] b) {
+		String[] result = Arrays.copyOf(a, a.length + b.length);
+		System.arraycopy(b, 0, result, a.length, b.length);
+		return result;
+	}
+
+	// -------------------------------------------------------------------------------
+	// Tab
+	// -------------------------------------------------------------------------------
+
+	/** One tab: a table view over one database table. */
+	public static class Tab extends JScrollPane {
+
 		private static final long serialVersionUID = -7182226718587775509L;
 
 		public enum Status {
-    		AVALIABLE,
-    		WAITING,
-    		SEARCHING,
-    		SEARCH_COMPLETE
-    	};
-    	
-    	private String mName; 
-    	private Status mStatus;
-    	private JTable mTable;
-    	private Database.Table mDatabaseTable;
-    	private ButtonTabComponent mHeader; 
-    	private TableMouseListener mTableMouseListener;
-    	private boolean mDatabaseChanged;
-    	private ArrayList<Object[]> mLoadedTable; 
-    	
-    	private Database.Table getDatabaseTable() {
-    		return mDatabaseTable;
-    	}
-    	
-    	public boolean hasDatabase() {
-    		return mDatabaseTable != null;
-    	}
-    	
-    	public boolean hasDataAvaliable() { 
-    		return mStatus.equals(Status.AVALIABLE) || mStatus.equals(Status.SEARCH_COMPLETE);
-    	}
-    	
-    	public void insertRows(ArrayList<Object[]> rows) throws SQLException {
-    		mDatabaseTable.insertRows(rows);
-    		mDatabaseChanged = true;
-    	}
-    	
-    	@SuppressWarnings("unchecked")
-		public ArrayList<Object[]> getRows() {
-    		return (ArrayList<Object[]>) mLoadedTable.clone();
-    	}
-    	
-    	public void updateModel() {
-
-    		if(mDatabaseTable == null)
-    			return;
-    		
-    		if(mDatabaseChanged == false)
-    			return;
-    		
-    		mLoadedTable = null;
-    		try {
-    			mLoadedTable = mDatabaseTable.getTable();
-			} catch (SQLException e) {
-				mLoadedTable = new ArrayList<Object[]>();
-				MainWindow.showError(e);
-			}
-    		
-    		final DefaultTableModel dtm = new DefaultTableModel();
-    		dtm.setColumnCount(0);
-    		dtm.setRowCount(0);
-    		
-    		String[] columnIdentifiers = getColumnIdentifers();
-    		dtm.setColumnIdentifiers(columnIdentifiers);
-    		
-    		if(!mLoadedTable.isEmpty()) {
-	    		for(Object[] row : mLoadedTable) {
-	    			dtm.addRow(row);
-	    		}
-    		}
-    		
-            javax.swing.SwingUtilities.invokeLater(new Runnable() {
-                public void run() {
-                	mTable.setModel(dtm);
-                }
-            });
-    		mDatabaseChanged = false;
-    	}
-    	
-    	private class TableHeaderMouseListener implements MouseListener {
-
-			@Override
-			public void mousePressed(MouseEvent e) {
-	    	    mTable.setRowSelectionAllowed(true);
-	    		mTable.setColumnSelectionAllowed(true);
-			}
-
-			@Override
-			public void mouseClicked(MouseEvent arg0) {}
-
-			@Override
-			public void mouseEntered(MouseEvent arg0) {}
-
-			@Override
-			public void mouseExited(MouseEvent arg0) {}
-
-			@Override
-			public void mouseReleased(MouseEvent arg0) {}
-
+			/** Data loaded. */
+			AVAILABLE,
+			/** A join waiting for its input tabs. */
+			WAITING,
+			/** A plugin search still adding rows. */
+			SEARCHING,
+			/** A plugin search that has finished. */
+			SEARCH_COMPLETE,
+			/** A join or search that failed. */
+			FAILED
 		}
-    		
-    	private class TableSortPopupMenu extends JPopupMenu {
-			private static final long serialVersionUID = 1L;
-			ArrayList<RowSorter.SortKey> mRowSorterKeys; 
-    		
-    		public TableSortPopupMenu(ArrayList<RowSorter.SortKey> rowSorterKeys) {
-    			mRowSorterKeys = rowSorterKeys;
-    		}
-    		
-    	
-    		public SortOrder toggleSortOrder(SortOrder sortOrder) {
-    			return (sortOrder == SortOrder.ASCENDING) ? SortOrder.DESCENDING : SortOrder.ASCENDING;
-    		}
-    		
-    		public void addSortColumn(int columnIndex) {
-    			
-    			if(mRowSorterKeys.isEmpty()) {
-    				mRowSorterKeys.add(new RowSorter.SortKey(columnIndex, SortOrder.DESCENDING));
-    			} else {
-    				boolean foundSortKey = false;
-    				for(int i = 0; i < mRowSorterKeys.size(); i++) {
-    					RowSorter.SortKey sortKey = mRowSorterKeys.get(i);
-    					int sortKeyColumn = sortKey.getColumn();
-    					if(sortKeyColumn == columnIndex) {
-    						SortOrder sortOrder = sortKey.getSortOrder();
-    						SortOrder toggledSortOrder = toggleSortOrder(sortOrder);
-    						RowSorter.SortKey toggledSortKey = new RowSorter.SortKey(sortKeyColumn, toggledSortOrder);
-    						mRowSorterKeys.set(i, toggledSortKey);
-    						foundSortKey = true;
-    					} 
-    				}
-    				
-    				if(!foundSortKey) {
-    					mRowSorterKeys.add(new RowSorter.SortKey(columnIndex, SortOrder.DESCENDING));
-    				}
-    				
-    			}
-    			
-				TableRowSorter<TableModel> sorter = new TableRowSorter<>(mTable.getModel());
-				
-				sorter.setSortKeys(mRowSorterKeys);
-				sorter.sort();
-				mTable.setRowSorter(sorter);
-				mTable.repaint();
-    		}
-    		
-    		public void clearSortColumns() {
-    			mRowSorterKeys.clear();
-				TableRowSorter<TableModel> sorter = new TableRowSorter<>(mTable.getModel());
 
-				sorter.setSortKeys(mRowSorterKeys);
-				sorter.sort();
-				mTable.setRowSorter(sorter);
-				mTable.repaint();
-    		}
-    		
-    		private String getMenuItemText(TableColumn tableColumn, RowSorter.SortKey sortKey) {
-    			String headerValue = tableColumn.getHeaderValue().toString();
-    			String arrow = ((sortKey.getSortOrder().equals(SortOrder.DESCENDING)) ? "↓" : "↑");
-				return headerValue + " (" + arrow + ")";
-    		}
-    		
-    		public void show(MouseEvent e) {
-    			
-    			JTableHeader h = (JTableHeader)e.getSource();
-                int i = h.columnAtPoint(e.getPoint());
-                if (i < 0) {
-                    return ;
-                }
-                TableColumn tableColumn = h.getColumnModel().getColumn(i);
-                
-    			this.removeAll();
-    			if(mRowSorterKeys.isEmpty()) {
-    				String columnName = (String) tableColumn.getHeaderValue();
-    				JMenuItem menuItem = new JMenuItem("Sort by " + columnName);
-    				menuItem.addActionListener(new SortByColumnActionListener(this, i));
-    				add(menuItem);
-    			} else {
-    				
-    				boolean foundSortKey = false; 
-    				for(int j = 0; j < mRowSorterKeys.size(); j++) {
-    					RowSorter.SortKey sortKey = mRowSorterKeys.get(j);
-        				int column = sortKey.getColumn();
-        				TableColumn sortKeyColumn = h.getColumnModel().getColumn(column);
-    					String title = getMenuItemText(sortKeyColumn, sortKey);
-        				JMenuItem menuItem = new JMenuItem(title);
-        				menuItem.addActionListener(new SortByColumnActionListener(this, column));
-        				
-        				add(menuItem);
-        				
-        				if(column == i) {
-        					foundSortKey = true;
-        				}
-        				
-    				}
-    				
-    				if(!foundSortKey) {
-        				String columnName = (String) tableColumn.getHeaderValue();
-        				JMenuItem menuItem = new JMenuItem("Order by " + columnName);
-        				menuItem.addActionListener(new SortByColumnActionListener(this, i));
-        				add(menuItem);
-    				}
-    				
-    				JMenuItem menuItem = new JMenuItem("Clear");
-    				menuItem.addActionListener(new ClearColumnActionListener(this));
-    				this.add(menuItem);
-    			}
-    			
-    			this.setVisible(true);
-    			show(e.getComponent(), e.getX(), e.getY());
-    		}
-    		
-    		class SortByColumnActionListener implements ActionListener {
-    			
-    			private int mColumnIndex;
-    			private TableSortPopupMenu mTableSortPopupMenu;
-    			
-    			public SortByColumnActionListener(TableSortPopupMenu tableSortPopupMenu, int columnIndex) {
-    				mColumnIndex = columnIndex;
-    				mTableSortPopupMenu = tableSortPopupMenu;
-    			}
-    			
+		private final String mName;
+		private final String[] mColumnIdentifiers;
+		private volatile Status mStatus = Status.WAITING;
+		private final JTable mTable;
+		private transient volatile Database.Table mDatabaseTable;
+		private final ButtonTabComponent mHeader;
+		private final List<RowSorter.SortKey> mSortKeys = new ArrayList<>();
+		private final TableSortPopupMenu mSortMenu = new TableSortPopupMenu();
+		private transient List<Object[]> mLoadedTable = new ArrayList<>();
+		/** Completes when the tab's data is final (loaded, search finished or join done). */
+		private final transient CompletableFuture<Void> mReady = new CompletableFuture<>();
+		private transient volatile Future<?> mWork;
+		private transient volatile ExecutorService mSearchExecutor;
+		private transient List<Tab> mInputs = Collections.emptyList();
+		private transient DatabaseTabbedPane mOwner;
+
+		Tab(String name, String[] columnIdentifiers) {
+			mName = name;
+			mColumnIdentifiers = columnIdentifiers.clone();
+			setName("tab:" + name);
+
+			mHeader = new ButtonTabComponent(this);
+
+			mTable = new JTable(newModel(Collections.emptyList()));
+			mTable.setName("table:" + name);
+			mTable.setCellSelectionEnabled(true);
+			mTable.setRowSelectionAllowed(true);
+			mTable.setColumnSelectionAllowed(true);
+			mTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+			mTable.getTableHeader().setReorderingAllowed(false);
+			installSorter();
+			mTable.getTableHeader().addMouseListener(new TableHeaderMouseListener());
+			mTable.addMouseListener(new MouseAdapter() {
 				@Override
-				public void actionPerformed(ActionEvent e) {
-					mTableSortPopupMenu.addSortColumn(mColumnIndex);
+				public void mousePressed(MouseEvent e) {
+					// Clicking a cell switches back from whole-column selection to cell selection.
+					mTable.setRowSelectionAllowed(true);
+					mTable.setColumnSelectionAllowed(true);
 				}
-    			
-    		}
-    		
-    		class ClearColumnActionListener implements ActionListener {
-    			
-    			TableSortPopupMenu mTableSortPopupMenu;
-    			
-    			public ClearColumnActionListener(TableSortPopupMenu tableSortPopupMenu) {
-    				mTableSortPopupMenu = tableSortPopupMenu;
-    			}
-    			
+			});
+			getViewport().add(mTable);
+		}
+
+		private DefaultTableModel newModel(List<Object[]> rows) {
+			DefaultTableModel model = new DefaultTableModel(mColumnIdentifiers, 0) {
+				private static final long serialVersionUID = 1L;
+
 				@Override
-				public void actionPerformed(ActionEvent e) {
-					mTableSortPopupMenu.clearSortColumns();
+				public boolean isCellEditable(int row, int column) {
+					return false;
 				}
-    			
-    		}
-    		
-    	}
-    	
-    	private Tab(String name, String[] columnIdentifiers){
-    		
-    		mName = name; 
-    		
-    		mHeader = new ButtonTabComponent(this);
-    		
-    		mTableMouseListener = new TableMouseListener();
-    		DefaultTableModel dtm = new DefaultTableModel();
-    		dtm.setColumnCount(0);
-    		dtm.setRowCount(0);
-    		dtm.setColumnIdentifiers(columnIdentifiers);
-    		
-    		mTable = new JTable();
-    		mTable.setModel(dtm);
-    		mTable.setCellSelectionEnabled(true);
-    		mTable.setRowSelectionAllowed(true);
-    		mTable.setColumnSelectionAllowed(true);
-    		mTable.setAutoCreateRowSorter(true);
-    		mTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-    		mTable.getTableHeader().addMouseListener(mTableMouseListener);
-    		mTable.addMouseListener(new TableHeaderMouseListener());
-    		
-    		getViewport().add(mTable);
-    		
-    	}
-    	
-    	private JScrollPane getBody() {
-    		return this; 
-    	}
-    	
-    	private void setStatus(Status status) {
-    		if(status.equals(Status.AVALIABLE) || status.equals(Status.SEARCH_COMPLETE)) {
-    			mHeader.disableLoadingIcon();
-    		} else {
-    			mHeader.enableLoadingIcon();
-    		}
-    		this.mStatus = status; 
-    	}
-    	
-    	private int indexOf(String find, String[] array) {
-			for(int i = 0; i < array.length; i++) {
-				String check = array[i];
-				if(find.equals(check)) {
-					return i;
+			};
+			for (Object[] row : rows) {
+				model.addRow(row);
+			}
+			return model;
+		}
+
+		private void installSorter() {
+			TableRowSorter<TableModel> sorter = new TableRowSorter<>(mTable.getModel()) {
+				@Override
+				public void toggleSortOrder(int column) {
+					// Sorting is done from the header's right-click menu, so that a left
+					// click can select a column.
 				}
+			};
+			for (int i = 0; i < mColumnIdentifiers.length; i++) {
+				sorter.setComparator(i, CellComparator.INSTANCE);
 			}
-			return -1;
-    	}
-    
-    	public int[] getColumnSelect(String[] findColumnsIdentifiers) {
-    		int len = findColumnsIdentifiers.length;
-    		int[] foundColumnIdentifiersIndicies = new int[len];
-    		String[] columnsIdentifiers = getColumnIdentifers();
-    		for(int i = 0; i < findColumnsIdentifiers.length; i++) {
-    			String findColumnIdentifer = findColumnsIdentifiers[i];
-    			int indexColumnIdentifer = indexOf(findColumnIdentifer, columnsIdentifiers);
-    			foundColumnIdentifiersIndicies[i] = mTable.convertColumnIndexToModel(indexColumnIdentifer);
-    		}
-    		return foundColumnIdentifiersIndicies;
-    	}
-    	
-    	public ButtonTabComponent getHeader() {
-    		return mHeader; 
-    	}
-    	
-    	public ButtonTabComponent.TabButton getTabButton() {
-    		return getHeader().getTabButton();
-    	}
-    	
-    	public Status getStatus()		{ 	return mStatus;		}
-    	public String getName()			{ 	return mName; 		}
-    	public String getToolTip() 		{ 	return null;		}
-    	public Icon getIcon() 			{	return null;		}
-    	
-    	private class TableMouseListener implements MouseListener {
-    		
-    		private ArrayList<RowSorter.SortKey> mRowSorterKeys = new ArrayList<RowSorter.SortKey>(); 
-    		private final TableSortPopupMenu mTableSortPopupMenu = new TableSortPopupMenu(mRowSorterKeys);
-    		
-    		private boolean isSelectingColumns() {
-    			return true;
-    		}
-    	
-    		public void selectColumn(MouseEvent e) {
-                JTableHeader h = (JTableHeader) e.getSource();
-                int i = h.columnAtPoint(e.getPoint());
-                
-                if(isSelectingColumns()) {
-                	mTable.setColumnSelectionAllowed(true);
-    				mTable.setRowSelectionAllowed(false);
-    				
-                	if(e.isControlDown()) {
-                		int[] selectedColumns = mTable.getSelectedColumns();
-                		boolean containsColumn = IntStream.of(selectedColumns).anyMatch(x -> x == i);
-                		
-                		if(containsColumn) {
-                			mTable.clearSelection();
-                			
-                			int[] columnsToSelect = new int[selectedColumns.length-1];
-                			int jColumnsToSelect = 0;
-                			int jSelectedColumns = 0;
-                			
-                			for(; jSelectedColumns < selectedColumns.length; jSelectedColumns++) {
-                				if(selectedColumns[jSelectedColumns] != i) {
-                					columnsToSelect[jColumnsToSelect] = selectedColumns[jSelectedColumns];
-                					jColumnsToSelect++;
-                				}
-                			}
-                			
-                			for(int j = 0; j < columnsToSelect.length; j++) {
-                				int k = columnsToSelect[j];
-                				mTable.addColumnSelectionInterval(k, k);
-                			}
-                			
-                		} else {
-                			mTable.addColumnSelectionInterval(i,i);	
-                		}
-            			
-                	} else {
-            			mTable.setColumnSelectionInterval(i, i);
-            		}
-                }
-    		}
+			sorter.setSortKeys(new ArrayList<>(mSortKeys));
+			mTable.setRowSorter(sorter);
+		}
 
-			@Override
-			public void mousePressed(MouseEvent e) {
-				if(SwingUtilities.isLeftMouseButton(e)) {
-            		selectColumn(e);
-            	}else if(SwingUtilities.isRightMouseButton(e)) {
-            		mTableSortPopupMenu.show(e);        
-            	}
+		public Database.Table getDatabaseTable() {
+			return mDatabaseTable;
+		}
+
+		public boolean hasDatabase() {
+			return mDatabaseTable != null;
+		}
+
+		public boolean hasDatabaseTable() {
+			return mDatabaseTable != null;
+		}
+
+		public boolean hasDataAvaliable() {
+			return mStatus == Status.AVAILABLE || mStatus == Status.SEARCH_COMPLETE;
+		}
+
+		boolean dependsOn(Tab other) {
+			return mInputs.contains(other);
+		}
+
+		/** The JTable showing this tab's data (for tests and plugins). */
+		public JTable getTable() {
+			return mTable;
+		}
+
+		public void setTable(Database.Table set) {
+			mDatabaseTable = set;
+		}
+
+		/** Adds rows to the database table. Call {@link #reloadFromDatabase()} to show them. */
+		public void insertRows(List<Object[]> rows) throws SQLException {
+			mDatabaseTable.insertRows(rows);
+		}
+
+		/**
+		 * Re-reads the rows from the database and shows them, keeping the sort order. Can be
+		 * called from any thread; the view is updated on the Swing event thread.
+		 */
+		public void reloadFromDatabase() {
+			Database.Table table = mDatabaseTable;
+			if (table == null || !table.existsInDatabase()) {
+				return;
 			}
+			List<Object[]> rows;
+			try {
+				rows = table.getTable();
+			} catch (SQLException e) {
+				if (mOwner != null) {
+					mOwner.reportError(e);
+				}
+				return;
+			}
+			Runnable update = () -> {
+				mLoadedTable = rows;
+				mTable.setModel(newModel(rows));
+				installSorter();
+			};
+			if (SwingUtilities.isEventDispatchThread()) {
+				update.run();
+			} else {
+				SwingUtilities.invokeLater(update);
+			}
+		}
 
-			@Override
-			public void mouseClicked(MouseEvent e) {}
+		/** Kept for source compatibility; same as {@link #reloadFromDatabase()}. */
+		public void updateModel() {
+			reloadFromDatabase();
+		}
 
-			@Override
-			public void mouseReleased(MouseEvent e) {}
+		/** All rows, in database order (not the on-screen sort order). */
+		public ArrayList<Object[]> getRows() {
+			return new ArrayList<>(mLoadedTable);
+		}
 
-			@Override
-			public void mouseEntered(MouseEvent e) {}
+		/** All rows in the order they are shown on screen. */
+		public ArrayList<Object[]> getRowsInViewOrder() {
+			ArrayList<Object[]> rows = new ArrayList<>(mTable.getRowCount());
+			for (int i = 0; i < mTable.getRowCount(); i++) {
+				rows.add(mLoadedTable.get(mTable.convertRowIndexToModel(i)));
+			}
+			return rows;
+		}
 
-			@Override
-			public void mouseExited(MouseEvent e) {}
+		void setStatus(Status status) {
+			mStatus = status;
+			Runnable update = () -> {
+				if (status == Status.SEARCHING || status == Status.WAITING) {
+					mHeader.enableLoadingIcon();
+				} else {
+					mHeader.disableLoadingIcon();
+				}
+				mHeader.setFailed(status == Status.FAILED);
+			};
+			if (SwingUtilities.isEventDispatchThread()) {
+				update.run();
+			} else {
+				SwingUtilities.invokeLater(update);
+			}
+			if (status == Status.AVAILABLE || status == Status.SEARCH_COMPLETE) {
+				mReady.complete(null);
+			} else if (status == Status.FAILED) {
+				mReady.completeExceptionally(new IllegalStateException("Tab " + mName + " failed"));
+			}
+		}
 
-            
-        }
-    	
-    	public String[] getColumnIdentifers() {
-    		TableColumnModel tcm = mTable.getTableHeader().getColumnModel();
-    		String[] columnIdentifers = new String[tcm.getColumnCount()];
-    		for(int i = 0; i < tcm.getColumnCount(); i++) {
-    			columnIdentifers[i] = tcm.getColumn(i).getHeaderValue().toString();
-    		}
-    		return columnIdentifers;
-    	}
- 
-    	public String[] getSelectedColumnIdentifers() {
-    		
-    		int[] cols = mTable.getSelectedColumns();
+		public Status getStatus() {
+			return mStatus;
+		}
+
+		@Override
+		public String getName() {
+			return mName;
+		}
+
+		public ButtonTabComponent getHeader() {
+			return mHeader;
+		}
+
+		public JButton getTabButton() {
+			return mHeader.getTabButton();
+		}
+
+		/** Model column indexes for the given column names; -1 for a name not found. */
+		public int[] getColumnSelect(String[] columnNames) {
+			int[] indexes = new int[columnNames.length];
+			for (int i = 0; i < columnNames.length; i++) {
+				indexes[i] = Arrays.asList(mColumnIdentifiers).indexOf(columnNames[i]);
+			}
+			return indexes;
+		}
+
+		/** Column names, in column order. */
+		public String[] getColumnIdentifers() {
+			return mColumnIdentifiers.clone();
+		}
+
+		private int[] selectedModelColumns() {
+			int[] cols = mTable.getSelectedColumns();
 			for (int i = 0; i < cols.length; i++) {
 				cols[i] = mTable.convertColumnIndexToModel(cols[i]);
 			}
-    		
-			TableColumnModel tcm = mTable.getTableHeader().getColumnModel();
-			String[] selectedColumns = new String[cols.length];
-			for(int i = 0; i < selectedColumns.length; i++) {
-				selectedColumns[i] = (String)tcm.getColumn(i).getHeaderValue();
-			}
-			
-    		return selectedColumns; 
-    	}
+			return cols;
+		}
 
-    	public ArrayList<Object[]> getSelectedRows() {
-    		
-    		int[] cols = mTable.getSelectedColumns();
+		/** Names of the selected columns. */
+		public String[] getSelectedColumnIdentifers() {
+			int[] cols = selectedModelColumns();
+			String[] names = new String[cols.length];
 			for (int i = 0; i < cols.length; i++) {
-				cols[i] = mTable.convertColumnIndexToModel(cols[i]);
+				names[i] = mColumnIdentifiers[cols[i]];
 			}
-			int[] rows;
-			if(mTable.getRowSelectionAllowed()) {
-				rows = mTable.getSelectedRows();
-    			for (int i = 0; i < rows.length; i++) {
-    				rows[i] = mTable.convertRowIndexToModel(rows[i]);
-    			}
-    		} else {
-    			int numRows = mTable.getRowCount();
-    			rows = new int[numRows];
-    			for(int i = 0; i < numRows; i++) {
-    				rows[i] = mTable.convertRowIndexToModel(i);
-    			}
-    		}
-    		
-			ArrayList<Object[]> selectedRows = new ArrayList<Object[]>();
-			for(int i = 0; i < rows.length; i++) {
+			return names;
+		}
+
+		/**
+		 * The selected cells as rows, in screen order. When whole columns are selected (by
+		 * clicking a header) every row is included.
+		 */
+		public ArrayList<Object[]> getSelectedRows() {
+			int[] cols = selectedModelColumns();
+			int[] viewRows;
+			if (mTable.getRowSelectionAllowed()) {
+				viewRows = mTable.getSelectedRows();
+			} else {
+				viewRows = new int[mTable.getRowCount()];
+				for (int i = 0; i < viewRows.length; i++) {
+					viewRows[i] = i;
+				}
+			}
+			ArrayList<Object[]> selectedRows = new ArrayList<>(viewRows.length);
+			for (int viewRow : viewRows) {
+				Object[] source = mLoadedTable.get(mTable.convertRowIndexToModel(viewRow));
 				Object[] row = new Object[cols.length];
-				for(int j = 0; j < cols.length; j++) {
-					int rowIdx = rows[i];
-					int colIdx = cols[j];
-					Object cell = mLoadedTable.get(rowIdx)[colIdx];
-					row[j] = cell;
+				for (int j = 0; j < cols.length; j++) {
+					row[j] = source[cols[j]];
 				}
 				selectedRows.add(row);
 			}
-    		return selectedRows; 
-    	}
+			return selectedRows;
+		}
 
-    	public boolean isEmpty() {
-    		return !(mTable.getModel().getRowCount() > 0);
-    	} 
-    	
-    	public boolean hasSelection() {
-    		return mTable.getSelectedColumnCount() > 0;
-    	}
-    	
-    	public boolean isCellEditable(int row, int column) {                
-            return false;               
-        }
-    	
-    	public void setTable(Database.Table set) {
-    		this.mDatabaseTable = set;
-    		this.mDatabaseChanged = true;
-    		updateModel();
-    	}
-    	
-    	public class ButtonTabComponent extends JPanel {
+		public boolean isEmpty() {
+			return mTable.getModel().getRowCount() == 0;
+		}
+
+		public boolean hasSelection() {
+			return mTable.getSelectedColumnCount() > 0 && (mTable.getSelectedRowCount() > 0 || !mTable.getRowSelectionAllowed());
+		}
+
+		/** Selects whole columns, as clicking (and Ctrl-clicking) headers does. */
+		public void selectColumns(int... viewColumns) {
+			mTable.setColumnSelectionAllowed(true);
+			mTable.setRowSelectionAllowed(false);
+			mTable.clearSelection();
+			for (int column : viewColumns) {
+				mTable.addColumnSelectionInterval(column, column);
+			}
+		}
+
+		// ---- sorting ----
+
+		/** The current sort keys, first key first. */
+		public List<RowSorter.SortKey> getSortKeys() {
+			return Collections.unmodifiableList(new ArrayList<>(mSortKeys));
+		}
+
+		/**
+		 * Adds a column to the sort order, ascending. If the column is already part of the
+		 * order, its direction is flipped instead.
+		 */
+		public void addSortColumn(int columnIndex) {
+			boolean found = false;
+			for (int i = 0; i < mSortKeys.size(); i++) {
+				RowSorter.SortKey key = mSortKeys.get(i);
+				if (key.getColumn() == columnIndex) {
+					SortOrder flipped = key.getSortOrder() == SortOrder.ASCENDING ? SortOrder.DESCENDING : SortOrder.ASCENDING;
+					mSortKeys.set(i, new RowSorter.SortKey(columnIndex, flipped));
+					found = true;
+				}
+			}
+			if (!found) {
+				mSortKeys.add(new RowSorter.SortKey(columnIndex, SortOrder.ASCENDING));
+			}
+			mTable.getRowSorter().setSortKeys(new ArrayList<>(mSortKeys));
+		}
+
+		public void clearSortColumns() {
+			mSortKeys.clear();
+			mTable.getRowSorter().setSortKeys(null);
+		}
+
+		JPopupMenu getSortMenu() {
+			return mSortMenu;
+		}
+
+		/** Right-click menu on a column header. */
+		private class TableSortPopupMenu extends JPopupMenu {
+			private static final long serialVersionUID = 1L;
+
+			TableSortPopupMenu() {
+				setName("sortMenu");
+			}
+
+			private String arrow(SortOrder order) {
+				return order == SortOrder.DESCENDING ? "↓" : "↑";
+			}
+
+			/** Fills the menu for a right-click on {@code column} (a model index). */
+			void build(int column) {
+				removeAll();
+				String columnName = mColumnIdentifiers[column];
+				if (mSortKeys.isEmpty()) {
+					add(item("Sort by " + columnName, e -> addSortColumn(column)));
+					return;
+				}
+				boolean columnIsSorted = false;
+				for (RowSorter.SortKey key : mSortKeys) {
+					int sorted = key.getColumn();
+					add(item(mColumnIdentifiers[sorted] + " (" + arrow(key.getSortOrder()) + ")", e -> addSortColumn(sorted)));
+					columnIsSorted |= sorted == column;
+				}
+				if (!columnIsSorted) {
+					add(item("Order by " + columnName, e -> addSortColumn(column)));
+				}
+				add(item("Clear", e -> clearSortColumns()));
+			}
+
+			private JMenuItem item(String text, java.awt.event.ActionListener action) {
+				JMenuItem item = new JMenuItem(text);
+				item.setName("sort:" + text);
+				item.addActionListener(action);
+				return item;
+			}
+		}
+
+		private class TableHeaderMouseListener extends MouseAdapter {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				JTableHeader header = (JTableHeader) e.getSource();
+				int viewColumn = header.columnAtPoint(e.getPoint());
+				if (viewColumn < 0) {
+					return;
+				}
+				if (SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
+					mSortMenu.build(mTable.convertColumnIndexToModel(viewColumn));
+					mSortMenu.show(e.getComponent(), e.getX(), e.getY());
+				} else if (SwingUtilities.isLeftMouseButton(e)) {
+					selectColumn(viewColumn, e.isControlDown() || e.isMetaDown());
+				}
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				// Some platforms (macOS) report the popup trigger on release.
+				if (e.isPopupTrigger() && !mSortMenu.isVisible()) {
+					mousePressed(e);
+				}
+			}
+		}
+
+		/** Header click: select one column, or with Ctrl add/remove it from the selection. */
+		void selectColumn(int viewColumn, boolean toggle) {
+			boolean wasColumnMode = !mTable.getRowSelectionAllowed();
+			mTable.setColumnSelectionAllowed(true);
+			mTable.setRowSelectionAllowed(false);
+			if (!toggle || !wasColumnMode) {
+				mTable.setColumnSelectionInterval(viewColumn, viewColumn);
+				return;
+			}
+			if (mTable.isColumnSelected(viewColumn)) {
+				mTable.removeColumnSelectionInterval(viewColumn, viewColumn);
+			} else {
+				mTable.addColumnSelectionInterval(viewColumn, viewColumn);
+			}
+		}
+
+		// ---- background work ----
+
+		void cancelWork() {
+			Future<?> work = mWork;
+			if (work != null) {
+				work.cancel(true);
+			}
+			ExecutorService executor = mSearchExecutor;
+			if (executor != null) {
+				executor.shutdownNow();
+			}
+			mReady.cancel(true);
+		}
+
+		void startSearch(Search search) {
+			Object[] requests = search.getSelectionRequests();
+			List<Object[]> batches = new ArrayList<>();
+			if (requests != null) {
+				int size = Math.max(1, search.getMaximumSearchSize());
+				for (int start = 0; start < requests.length; start += size) {
+					batches.add(Arrays.copyOfRange(requests, start, Math.min(requests.length, start + size)));
+				}
+			}
+			ExecutorService executor = Executors.newFixedThreadPool(Math.max(1, search.getThreadPoolSize()),
+					daemonThreads("rone-search"));
+			mSearchExecutor = executor;
+			AtomicInteger remaining = new AtomicInteger(batches.size());
+			AtomicInteger errorsShown = new AtomicInteger();
+			if (batches.isEmpty()) {
+				executor.shutdown();
+				setStatus(Status.SEARCH_COMPLETE);
+				return;
+			}
+			for (Object[] batch : batches) {
+				executor.submit(() -> {
+					try {
+						List<Object[]> results = search.getSearchResults(batch);
+						if (results != null && !results.isEmpty() && !Thread.currentThread().isInterrupted()) {
+							insertRows(fitRows(results));
+							reloadFromDatabase();
+						}
+					} catch (Exception e) {
+						// Show the first few failures only; a broken service fails every batch.
+						if (errorsShown.incrementAndGet() <= 3 && mOwner != null && !executor.isShutdown()) {
+							mOwner.reportError(e);
+						}
+					} finally {
+						if (remaining.decrementAndGet() == 0 && !executor.isShutdown()) {
+							executor.shutdown();
+							setStatus(Status.SEARCH_COMPLETE);
+						}
+					}
+					return null;
+				});
+			}
+		}
+
+		/** Pads or trims plugin result rows to this tab's column count. */
+		private List<Object[]> fitRows(List<Object[]> rows) {
+			List<Object[]> fitted = new ArrayList<>(rows.size());
+			for (Object[] row : rows) {
+				fitted.add(row.length == mColumnIdentifiers.length ? row : Arrays.copyOf(row, mColumnIdentifiers.length));
+			}
+			return fitted;
+		}
+
+		/** Waits until the tab's data is final. For tests. */
+		public boolean awaitReady(long timeout, TimeUnit unit) {
+			try {
+				mReady.get(timeout, unit);
+				return true;
+			} catch (Exception e) {
+				return false;
+			}
+		}
+
+		@Override
+		public String toString() {
+			return "Tab[" + mName + ", " + mStatus + "]";
+		}
+
+		/** The tab title: name, loading spinner and close button. */
+		public static class ButtonTabComponent extends JPanel {
 
 			private static final long serialVersionUID = -1607002728575939037L;
-    	    
-    	    Tab mTab;
-    	    JLabel mLabel;
-    	    TabButton mTabButton; 
-    	    
-    	    TabButton getTabButton() {
-    	    	return mTabButton;
-    	    }
-    	    
-    	    public void enableLoadingIcon() {
-    	    	String iconDirectory = FileManager.getIconDirectory();
-    	        ImageIcon loading = new ImageIcon(iconDirectory + "\\ajax-loader.gif");
-    	        Image image = loading.getImage(); // transform it 
-    	        Image newimg = image.getScaledInstance(15, 15,  java.awt.Image.SCALE_DEFAULT); // scale it the smooth way  
-    	        loading = new ImageIcon(newimg);
-    	        mLabel.setIcon(loading);
-    	    }
-    	    
-    	    public void disableLoadingIcon() {
-    	    	mLabel.setIcon(null);
-    	    }
-    	    
-    	    public ButtonTabComponent(Tab tab) {
-    	        super(new FlowLayout(FlowLayout.LEFT, 0, 0));
+			private static ImageIcon sLoadingIcon;
 
-    	        mTab = tab;
-    	        
-    	        setOpaque(false);
-    	        
-    	        mLabel = new JLabel(mTab.getName());
-    	        
-    	        add(mLabel);
-    	        mLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
-    	        
-    	        
-    	        //tab button
-    	        mTabButton = new TabButton(mTab);
-    	        add(mTabButton);
-    	        setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
-    	        
-    	    }
+			private final JLabel mLabel;
+			private final TabButton mTabButton;
 
-    	    private class TabButton extends JButton {
-    	    	
+			ButtonTabComponent(Tab tab) {
+				super(new FlowLayout(FlowLayout.LEFT, 0, 0));
+				setOpaque(false);
+				mLabel = new JLabel(tab.getName());
+				mLabel.setName("tabTitle:" + tab.getName());
+				mLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 5));
+				add(mLabel);
+				mTabButton = new TabButton();
+				mTabButton.setName("close:" + tab.getName());
+				add(mTabButton);
+				setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
+			}
+
+			JButton getTabButton() {
+				return mTabButton;
+			}
+
+			JLabel getLabel() {
+				return mLabel;
+			}
+
+			private static synchronized ImageIcon loadingIcon() {
+				if (sLoadingIcon == null) {
+					ImageIcon icon = Icons.load("ajax-loader.gif");
+					if (icon != null) {
+						Image scaled = icon.getImage().getScaledInstance(15, 15, Image.SCALE_DEFAULT);
+						sLoadingIcon = new ImageIcon(scaled);
+					}
+				}
+				return sLoadingIcon;
+			}
+
+			public void enableLoadingIcon() {
+				mLabel.setIcon(loadingIcon());
+			}
+
+			public void disableLoadingIcon() {
+				mLabel.setIcon(null);
+			}
+
+			void setFailed(boolean failed) {
+				mLabel.setForeground(failed ? Color.RED : null);
+				mLabel.setToolTipText(failed ? "This table could not be created" : null);
+			}
+
+			private static class TabButton extends JButton {
+
 				private static final long serialVersionUID = 5107206656315177278L;
-    	    	
-    	        public TabButton(Tab tab) {
-    	        	mTab = tab;
-    	            int size = 17;
-    	            setPreferredSize(new Dimension(size, size));
-    	            setToolTipText("close this tab");
-    	            //Make the button looks the same for all Laf's
-    	            setUI(new BasicButtonUI());
-    	            //Make it transparent
-    	            setContentAreaFilled(false);
-    	            //No need to be focusable
-    	            setFocusable(false);
-    	            setBorder(BorderFactory.createEtchedBorder());
-    	            setBorderPainted(false);
-    	            //Making nice roll over effect
-    	            //we use the same listener for all buttons
-    	            addMouseListener(buttonMouseListener);
-    	            setRolloverEnabled(true);
-    	        }
-    	      
-    	        //paint the cross
-    	        protected void paintComponent(Graphics g) {
-    	            super.paintComponent(g);
-    	            Graphics2D g2 = (Graphics2D) g.create();
-    	            //shift the image for pressed buttons
-    	            if (getModel().isPressed()) {
-    	                g2.translate(1, 1);
-    	            }
-    	            g2.setStroke(new BasicStroke(2));
-    	            g2.setColor(Color.BLACK);
-    	            if (getModel().isRollover()) {
-    	                g2.setColor(Color.MAGENTA);
-    	            }
-    	            int delta = 6;
-    	            g2.drawLine(delta, delta, getWidth() - delta - 1, getHeight() - delta - 1);
-    	            g2.drawLine(getWidth() - delta - 1, delta, delta, getHeight() - delta - 1);
-    	            g2.dispose();
-    	        }
-    	    }
 
-    	    private final MouseListener buttonMouseListener = new MouseAdapter() {
-    	        public void mouseEntered(MouseEvent e) {
-    	            Component component = e.getComponent();
-    	            if (component instanceof AbstractButton) {
-    	                AbstractButton button = (AbstractButton) component;
-    	                button.setBorderPainted(true);
-    	            }
-    	        }
-
-    	        public void mouseExited(MouseEvent e) {
-    	            Component component = e.getComponent();
-    	            if (component instanceof AbstractButton) {
-    	                AbstractButton button = (AbstractButton) component;
-    	                button.setBorderPainted(false);
-    	            }
-    	        }
-    	    };
-    	}
-    	
-    	public boolean hasDatabaseTable() {
-    		return this.mDatabaseTable != null;
-    	}
-    	
-    	@Override
-        public boolean equals(Object o) { 
-    		
-            // If the object is compared with itself then return true   
-            if (o == this) { 
-                return true; 
-            } 
-      
-            if(o == null) {
-            	return false;
-            }
-            
-            /* Check if o is an instance of Complex or not 
-              "null instanceof [type]" also returns false */
-            if (!(o instanceof Tab)) { 
-                return false; 
-            } 
-              
-            // typecast o to Complex so that we can compare data members  
-            Tab t = (Tab) o; 
-              
-            // Compare the data members and return accordingly 
-            if(this.hasDatabaseTable() && t.hasDatabaseTable()) {
-            	return this.getDatabaseTable().equals(t.getDatabaseTable());
-            }
-            
-            
-            return false;
-        } 
-    
-    }     
-	
-    private String[] concatenate(String[] selectionA, String[] selectionB) {
-		
-		int aLen = selectionA.length;
-		int bLen = selectionB.length;
-		int outputLength = aLen + bLen;
-		
-		String[] result = new String[outputLength];
-	
-		System.arraycopy(selectionA, 0, result, 0, aLen);
-		System.arraycopy(selectionB, 0, result, aLen, bLen);
-		
-		return result;
-	}
-    
-	public void addTab(Tab tab) {
-		mDatabaseTabs.add(tab);
-		
-		addTab(tab.getName(), tab.getBody());
-		int index = indexOfTab(tab.getName());
-		setTabComponentAt(index, tab.getHeader());
-
-	}
-	
-    public void addJoinOperations(
-    		String tableName, 
-			Tab tabA, String[] selectA, String[] keyA,
-			Tab tabB, String[] selectB, String[] keyB,
-			Database.Join.Type joinType){
-    	
-    	int[] aSelect = tabA.getColumnSelect(selectA);
-    	int[] aKey = tabA.getColumnSelect(keyA);
-    	int[] bSelect = tabB.getColumnSelect(selectB);
-    	int[] bKey = tabB.getColumnSelect(keyB);
-    	
-    	
-		String safeTableName = makeSafeTabName(tableName);
-		String[] columnIdentifers = concatenate(selectA, selectB);
-		String[] safeColumnIdentifers = makeSafeColumnIdentifers(columnIdentifers);
-	
-		Tab tabC = new Tab(safeTableName, safeColumnIdentifers);
-		tabC.setStatus(Tab.Status.WAITING);
-		
-		Tab.ButtonTabComponent.TabButton tabButton = tabC.getTabButton();
-		TabCloseActionListener tabCloseActionListener = new TabCloseActionListener(tabC);
-		tabButton.addActionListener(tabCloseActionListener);
-		addTab(tabC);
-		
-		JoinOperation joinOperation 
-			= new JoinOperation(tabA, aSelect, aKey, tabB, bSelect, bKey, joinType, tabC);    	
-		
-		mJoinOperationThreadManager.addJoinOperation(joinOperation);
-    }
-    
-    private class SearchOperation {
-
-    	private rone.plugins.Search mSearch;
-    	private Object[] mSearchRequests; 
-    	private Tab mResultsTab; 
-    	
-    	
-    	public SearchOperation(rone.plugins.Search search, Tab resultsTab){
-    		this.mSearch = search; 
-    		this.mSearchRequests = search.getSelectionRequests(); 
-    		this.mResultsTab = resultsTab;
-    	}
-    	
-    	public Tab getResultsTab() {
-    		return this.mResultsTab;
-    	}
-    	
-    	public Object[] getSearchRequests() {
-    		return mSearchRequests;
-    	}
-    	
-    	public rone.plugins.Search getSearch() {
-    		return this.mSearch;
-    	}
-    } 
-    
-    private class SearchThreadManager extends Thread {
-		
-		private CopyOnWriteArrayList<SearchOperation> mSearchQueue; 
-		private CopyOnWriteArrayList<MasterThread> mActiveQueue; 
-		
-		private boolean mEnd;
-		
-		SearchThreadManager(){
-			mEnd = false;
-			mSearchQueue = new CopyOnWriteArrayList<SearchOperation>();
-			mActiveQueue = new CopyOnWriteArrayList<MasterThread>();
-		}
-		
-		@SuppressWarnings("deprecation")
-		public void removeTab(Tab removeTab) {
-			
-			try {
-				joinCompleteSearches();
-			} catch (InterruptedException e) {
-				e.printStackTrace();
-			}
-			
-			for(SearchOperation searchOperation : mSearchQueue) {
-				Tab searchOperationTab = searchOperation.mResultsTab;
-				boolean found = searchOperation.mResultsTab.equals(removeTab);
-				
-				if(found) {
-					mSearchQueue.remove(searchOperation);
-					DatabaseTabbedPane.this.removeTab(searchOperationTab);
+				TabButton() {
+					int size = 17;
+					setPreferredSize(new Dimension(size, size));
+					setToolTipText("close this tab");
+					setUI(new BasicButtonUI());
+					setContentAreaFilled(false);
+					setFocusable(false);
+					setBorder(BorderFactory.createEtchedBorder());
+					setBorderPainted(false);
+					addMouseListener(ROLLOVER);
+					setRolloverEnabled(true);
 				}
-			}
-			
-			for(MasterThread masterThread : mActiveQueue) {
-				Tab masterThreadTab = masterThread.mResultsTab;
-				boolean found = masterThreadTab.equals(removeTab);
-				
-				if(found) {
-					masterThread.stopProcess();
-					try {
-						masterThread.join();
-					} catch (InterruptedException e) {
-						masterThread.stop();
-						MainWindow.showError(e);
+
+				@Override
+				protected void paintComponent(Graphics g) {
+					super.paintComponent(g);
+					Graphics2D g2 = (Graphics2D) g.create();
+					if (getModel().isPressed()) {
+						g2.translate(1, 1);
 					}
-					
+					g2.setStroke(new BasicStroke(2));
+					g2.setColor(getModel().isRollover() ? Color.MAGENTA : Color.BLACK);
+					int delta = 6;
+					g2.drawLine(delta, delta, getWidth() - delta - 1, getHeight() - delta - 1);
+					g2.drawLine(getWidth() - delta - 1, delta, delta, getHeight() - delta - 1);
+					g2.dispose();
 				}
-			}
-			
-		}
 
-		public void end() {
-			mSearchQueue.clear();
-			mEnd = true;
-		}
-		
-		public void addSearch(SearchOperation search) {
-			synchronized(mSearchQueue) {
-				mSearchQueue.add(search);
-				mSearchQueue.notifyAll();
-			}
-		}
-		
-		public boolean ending() {
-			return mEnd;
-		}
-		
-		private boolean hasInActiveSearches() 	{ 
-			return mSearchQueue.size() > 0;
-		}
-		
-		public void startInActiveSearches() throws InterruptedException {
-			while(hasInActiveSearches()) {
-				synchronized(mSearchQueue) {
-					while(!mSearchQueue.isEmpty()) {
-						SearchOperation search = mSearchQueue.remove(0);
-						
-						MasterThread startThread = new MasterThread(search);
-						startThread.start();
-						mActiveQueue.add(startThread);						
-					}
-					mSearchQueue.notifyAll();
-				}
-			}
-		}
-		
-		public void endThreads() {
-			for(MasterThread mt : mActiveQueue) {
-				mt.stopProcess();
-			}
-		}
-		
-		public void run() 
-	    { 
-			this.mEnd = false;
-			while(!ending()) {
-				try {
-					synchronized (this.mSearchQueue) {
-						while(mSearchQueue.isEmpty()) {
-							mSearchQueue.wait();
-						}
-						
-						joinCompleteSearches();
-						startInActiveSearches();
-						mSearchQueue.notifyAll();
-					}
-					
-				} catch(InterruptedException e) {  
-					e.printStackTrace();
-				}
-			}
-			
-			try {
-				cleanUp();
-			} catch (InterruptedException e) {
-				MainWindow.showError(e);
-			}
-	    }
-		
-		private boolean threadEnded(MasterThread mt) {
-			return mt.processSuccess() || mt.hasToStopWorking();
-		}
-		
-		private void cleanUp() throws InterruptedException {
-
-			endThreads();
-			
-			synchronized(mSearchQueue) {
-				while(!mActiveQueue.isEmpty()) {
-					MasterThread mt = mActiveQueue.remove(0);
-					try {
-						mt.join();
-					} catch (InterruptedException e) {
-						MainWindow.showError(e);
-					}
-				}
-				mSearchQueue.notifyAll();
-			}
-		}
-		
-		private void joinCompleteSearches() throws InterruptedException {
-			for(int i = 0; i < mActiveQueue.size(); ) {
-					MasterThread mt = mActiveQueue.get(i);
-					if(threadEnded(mt)) {
-						mt.join();
-						mActiveQueue.remove(i);
-					} else {
-						i++;
-					}
-					//TODO: Fix this later, should be no thread.sleep - wait for array to update
-				}
-			}
-		
-	};
-
-	private class MasterThread extends Thread {
-    	private int mThreadPoolSize = 5;
-    	private int mWorkSize = 20;
-    	private WorkerThread mThreadPool[];
-    	
-    	private Boolean mProcessSuccess;
-    	private boolean mStopWorking;
-    	private int mWorkHeadIndex;
-    	
-    	private rone.plugins.Search mSearch;
-    	private Object[] mSearchRequests;
-    	
-    	private Tab mResultsTab; 
-    	
-    	public MasterThread(SearchOperation searchOperation) {
-    		mSearch = searchOperation.getSearch();
-    		mSearchRequests = searchOperation.getSearchRequests();
-    		mResultsTab = searchOperation.getResultsTab();
-    		
-    		mThreadPoolSize = mSearch.getThreadPoolSize();
-    		mWorkSize = mSearch.getMaximumSearchSize();
-    		
-
-    		setProcessSuccess(false);
-    	}
-    	
-    	public void stopProcess() {
-    		mStopWorking = true;
-    	}
-    	
-    	private Object[] getRows(int begin, int end) {
-    		assert(begin <= end);
-    		int len = mSearchRequests.length;
-    		end = len > end ? end : len;
-    		int segment_len = end - begin;
-    		
-    		Object[] segment = new Object[segment_len];
-    		for(int i = begin; i < end; i++) {
-    			int j = i - begin;
-    			segment[j] = mSearchRequests[i];
-    		}
-    		
-    		return segment;
-    	}
-    	
-    	public Object[] getNextWork() {
-    		int begin = mWorkHeadIndex;
-    		int end = mWorkHeadIndex + mWorkSize;
-    		Object[] requestedRows = getRows(begin, end);
-    		mWorkHeadIndex = mWorkHeadIndex + requestedRows.length;
-    		return requestedRows;
-    	}
-    	
-    	private boolean hasResults(ArrayList<Object[]> results) {
-    		return (results != null) && results.size() > 0;
-    	}
-    	
-    	private int mErrorCounter = 1;
-    	private int MAX_ERROR_COUNTER = 3; 
-    	
-    	public void processResults(ArrayList<Object[]> results) {
-    		
-    		if(!hasResults(results)) 
-    			return;
-    		
-    		try {
-    			mResultsTab.insertRows(results);
-			} catch (SQLException e) {
-				if(mErrorCounter < MAX_ERROR_COUNTER) {
-					MainWindow.showError(e);
-					mErrorCounter++;
-				}
-				
-			}
-    		
-    		if(mResultsTab.isVisible()) {
-    			mResultsTab.updateModel();
-    		}
-    		
-    	}
-    	
-    	public boolean hasWork(Object[] work) {
-    		return work != null ? work.length > 0 : false;
-    	}
-    	
-    	private WorkerThread[] makeThreadPool(int size, int priority) {
-    		WorkerThread[] threadPool = new WorkerThread[size];
-    		for(int i = 0; i < mThreadPoolSize; i++) {
-    			threadPool[i] = new WorkerThread(mSearch);
-    			threadPool[i].setPriority(priority);
-    		}
-    		return threadPool;
-    	}
-    	
-    	public void giveWork(Object[] newSearchRequests) {
-			int i = 0;
-			boolean givenWork = false;
-			while(!givenWork) {
-				if(hasToStopWorking()) 
-					return;
-				
-				if(!mThreadPool[i].isAlive()) {
-					try {
-						mThreadPool[i].join();
-					} catch (InterruptedException e) {
-						if(mErrorCounter < MAX_ERROR_COUNTER) {
-							MainWindow.showError(e);
-							mErrorCounter++;
+				private static final MouseAdapter ROLLOVER = new MouseAdapter() {
+					@Override
+					public void mouseEntered(MouseEvent e) {
+						if (e.getComponent() instanceof AbstractButton) {
+							((AbstractButton) e.getComponent()).setBorderPainted(true);
 						}
 					}
-					ArrayList<Object[]> results = mThreadPool[i].getSearchResults();
-					
-					//TODO: check if i don't need a new worker thread
-					mThreadPool[i] = new WorkerThread(mSearch);
-        			mThreadPool[i].setSearchRequests(newSearchRequests);
-        			mThreadPool[i].start();
-        			
-					processResults(results);
-    				
-    				givenWork = true;
-    			}
-				i = (i + 1) % mThreadPoolSize;
-				
-			}
-    	}
-    	
-    	private void cleanUp() {
-    		boolean doneCleanUp = false;
-    		while(!doneCleanUp) {
-    			doneCleanUp = true;
-	    		for(int i = 0; i < mThreadPool.length; i++) {
-	    			WorkerThread worker = mThreadPool[i];
-	    			try {
-	    				if(worker.isAlive()) {
-	    					doneCleanUp = false;
-	    					worker.join();
-	    				}
-	    				
-	    				if(!hasToStopWorking() && !worker.hasGivenResults()) {
-	    					ArrayList<Object[]> results = worker.getSearchResults();
-	    					processResults(results);
-	    				}
-	    				
-					} catch (InterruptedException e) {
-						MainWindow.showError(e);
+
+					@Override
+					public void mouseExited(MouseEvent e) {
+						if (e.getComponent() instanceof AbstractButton) {
+							((AbstractButton) e.getComponent()).setBorderPainted(false);
+						}
 					}
-	    		}
-    		}
-    		mThreadPool = null;
-    		mWorkHeadIndex = 0;
-    	}
-    	
-    	private boolean hasToStopWorking() {
-    		return mStopWorking;
-    	}
-    	
-    	public Boolean processSuccess() {
-    		return mProcessSuccess;
-    	}
-    	
-    	private void setProcessSuccess(Boolean set) {
-    		mProcessSuccess = set;
-    		
-    	}
-    	
-    	public void setUp() {
-    		mThreadPool = makeThreadPool(mThreadPoolSize, MAX_PRIORITY);
-    	}
-    	
-    	public void run() {
-    		
-    		setUp();
-    		
-    		mResultsTab.setStatus(Tab.Status.SEARCHING);
-    		
-    		setProcessSuccess(false);
-    		Object[] work = null;
-    		while(hasWork(work = getNextWork())) {
-    			if(hasToStopWorking()) {
-    				break;
-    			}
-    			giveWork(work);
+				};
 			}
-	    		
-    		cleanUp();
-    		
-    		if(!hasToStopWorking()) {
-    			mResultsTab.setStatus(Tab.Status.SEARCH_COMPLETE);
-    			mResultsTab.updateModel();
-    			setProcessSuccess(true);
-    		}
-    	}
-
-    
-    }
-	
-    private class WorkerThread extends Thread 
-	{ 
-    	private boolean mHasGivenResults;
-    	
-    	private rone.plugins.Search mSearch;
-    	private Object[] mSearchRequests;
-    	private ArrayList<Object[]> mSearchResults;
-    	
-    	public WorkerThread(rone.plugins.Search search){
-    		mSearch = search;
-    		mSearchRequests = null;
-    	}
-    	
-    	public void setSearchRequests(Object[] searchRequests) {
-    		mSearchRequests = searchRequests;
-    	}
-    	
-    	public ArrayList<Object[]> getSearchResults(){
-    		setHasGivenResults(true);
-    		return mSearchResults;
-    	}
-
-    	public void setHasGivenResults(boolean set) {
-    		mHasGivenResults = set;
-    	}
-    	
-    	public void setResults(ArrayList<Object[]> results) {
-    		mSearchResults = results;
-    	}
-    	
-	    public void run() 
-	    {
-    		ArrayList<Object[]> results = mSearch.getSearchResults(mSearchRequests);
-    		setResults(results);
-    		setHasGivenResults(false);
-	    }
-
-		public boolean hasGivenResults() {
-			return mHasGivenResults;
 		}
-	
-	} 
-  
+	}
+
+	/** Header names of a table's columns, in view order. */
+	static String[] headerNames(JTable table) {
+		TableColumnModel columns = table.getColumnModel();
+		String[] names = new String[columns.getColumnCount()];
+		for (int i = 0; i < names.length; i++) {
+			names[i] = String.valueOf(columns.getColumn(i).getHeaderValue());
+		}
+		return names;
+	}
 }

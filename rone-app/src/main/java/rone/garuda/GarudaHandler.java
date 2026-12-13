@@ -11,7 +11,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
@@ -19,22 +19,15 @@ package rone.garuda;
 
 import java.io.File;
 import java.io.IOException;
-import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
-
-import org.apache.commons.io.FilenameUtils;
-import org.codehaus.jackson.JsonGenerationException;
-import org.codehaus.jackson.map.JsonMappingException;
 
 import jp.sbi.garuda.backend.GarudaBackend;
 import jp.sbi.garuda.backend.POJOs.CompatibleGadgetDetails;
 import jp.sbi.garuda.backend.exception.NoFileToSendException;
-import jp.sbi.garuda.backend.incomingHandler.IncomingRequestProtocolHandler;
 import jp.sbi.garuda.backend.incomingHandler.garudaActionListeners.requests.LoadDataRequestActionListener;
 import jp.sbi.garuda.backend.incomingHandler.garudaActionListeners.responses.ActivateGadgetResponseActionListener;
 import jp.sbi.garuda.backend.incomingHandler.garudaActionListeners.responses.GetCompatibleGadgetListResponseActionListener;
@@ -42,274 +35,211 @@ import jp.sbi.garuda.backend.incomingHandler.responseCodes.GarudaResponseCode;
 import jp.sbi.garuda.backend.net.exception.GarudaConnectionNotInitializedException;
 import jp.sbi.garuda.backend.net.exception.NetworkConnectionException;
 import jp.sbi.garuda.backend.plugin.pipeline.GarudaBackendPipelinePlugin;
-import jp.sbi.garuda.backend.plugin.pipeline.exceptions.PipelineNotInitializedException;
-import jp.sbi.garuda.backend.plugin.pipeline.responseCodes.GarudaPipelineResponseCode;
 import jp.sbi.garuda.backend.ui.GarudaGlassPanel;
-import rone.filemanager.FileManager;
-import rone.ui.MainWindow;
+import rone.filemanager.ImportSettings;
 
-public class GarudaHandler {
+/**
+ * RONE's connection to the Garuda platform (GarudaSDK 2.0).
+ *
+ * <p>The SDK connects to the Garuda core on {@code localhost:9000} when this object is
+ * created, then RONE asks to be activated. After that:
+ * <ul>
+ * <li>Files other gadgets send to RONE are turned into tables by
+ *     {@link IncomingDataImporter} and passed to {@link Listener#dataImported}. The core
+ *     is told whether the import worked.</li>
+ * <li>{@link #discover(File, String)} asks the core which gadgets accept a file; the
+ *     answer arrives at {@link Listener#compatibleGadgetsFound}.</li>
+ * </ul>
+ *
+ * <p>Listener methods are called on SDK threads, not the Swing event thread.
+ */
+public class GarudaHandler implements AutoCloseable {
 
-	private GarudaBackend mGarudaBackend;
-	private JFrame mParentFrame;
-	private GarudaBackendPipelinePlugin mPipelinePlugin;
-	private MainWindow mMainWindow;
-	
-	public GarudaHandler(MainWindow mainWindow) throws GarudaConnectionNotInitializedException, NetworkConnectionException
-	{
-		this.mMainWindow = mainWindow;
-		this.mParentFrame = mMainWindow.getFrame();
-		
-		mGarudaBackend = new GarudaBackend(GarudaConstants.GARUDA_ID, GarudaConstants.GARUDA_NAME, mParentFrame);
-		
-		mGarudaBackend.addGarudaGlassPanel(mParentFrame, null);
-		
+	/** What RONE does in response to Garuda events. */
+	public interface Listener {
+		/** Asked before importing data from a gadget that has no settings in config.txt. */
+		boolean confirmImport(IncomingDataImporter.Request request);
+
+		void dataImported(IncomingDataImporter.Result result);
+
+		void importFailed(IncomingDataImporter.Request request, Exception cause);
+
+		void activated();
+
+		void activationFailed(String responseCode);
+
+		void compatibleGadgetsFound(List<CompatibleGadgetDetails> gadgets);
+
+		void discoveryFailed(String message);
+	}
+
+	private final GarudaBackend mGarudaBackend;
+	private final GarudaBackendPipelinePlugin mPipelinePlugin;
+	private final Listener mListener;
+	private final Supplier<ImportSettings> mSettings;
+	private volatile boolean mActivated;
+	private volatile boolean mClosed;
+
+	/**
+	 * Connects to the Garuda core and requests activation.
+	 *
+	 * @param parentFrame the main window, used for the SDK's gadget picker overlay; may be
+	 *                    {@code null} (no overlay, for tests)
+	 * @param settings    supplies the current import settings each time data arrives
+	 * @throws GarudaConnectionNotInitializedException if the Garuda core is not running
+	 */
+	public GarudaHandler(JFrame parentFrame, Listener listener, Supplier<ImportSettings> settings)
+			throws GarudaConnectionNotInitializedException, NetworkConnectionException {
+		this.mListener = Objects.requireNonNull(listener, "listener");
+		this.mSettings = Objects.requireNonNull(settings, "settings");
+
+		mGarudaBackend = parentFrame == null
+				? new GarudaBackend(GarudaConstants.GARUDA_ID, GarudaConstants.GARUDA_NAME)
+				: new GarudaBackend(GarudaConstants.GARUDA_ID, GarudaConstants.GARUDA_NAME, parentFrame);
+		if (parentFrame != null) {
+			mGarudaBackend.addGarudaGlassPanel(parentFrame, null);
+		}
 		initGarudaListeners();
-		initPipeline();
-		
+
+		mPipelinePlugin = new GarudaBackendPipelinePlugin();
+		mGarudaBackend.registerProtocolHandlerPlugin(mPipelinePlugin);
+
 		mGarudaBackend.activateGadget();
-	
 	}
 
-	private void initPipeline () 
-	{
-		mPipelinePlugin = new GarudaBackendPipelinePlugin() ;
-		
-		mGarudaBackend.registerProtocolHandlerPlugin(mPipelinePlugin);
-		
-	}
-	
+	/** True once the core has confirmed activation and the connection has not been closed. */
 	public boolean isConnected() {
-		return mGarudaBackend.isConnectionLive();
+		return mActivated && !mClosed && mGarudaBackend.isConnectionLive();
 	}
-	
-	public void activateConnection() 
-	{
+
+	public boolean isActivated() {
+		return mActivated;
+	}
+
+	public void activateConnection() {
 		mGarudaBackend.activateGadget();
 	}
-	
-	public GarudaGlassPanel getGarudaGlassPanel () 
-	{
-		return mGarudaBackend.getGarudaGlassPanel() ;
+
+	/** The SDK's gadget picker overlay, or {@code null} without a parent frame. */
+	public GarudaGlassPanel getGarudaGlassPanel() {
+		return mGarudaBackend.getGarudaGlassPanel();
 	}
-	
-	public IncomingRequestProtocolHandler accessIncomingRequestListenerHandler (  )
-	{
-		return mGarudaBackend.getIncomingRequestHandler() ;
-	}
-	
-	public IncomingRequestProtocolHandler accessIncomingResponseListenerHandler (  )
-	{
-		return mGarudaBackend.getIncomingRequestHandler() ;
-	}
-	
-	public GarudaBackendPipelinePlugin accessPipelinePlugin () 
-	{
+
+	public GarudaBackendPipelinePlugin getPipelinePlugin() {
 		return mPipelinePlugin;
 	}
-	
-	public void garudaDiscover(File fileToDiscover, String fileFormat)
-	{
-		if ( fileToDiscover == null || !fileToDiscover.exists())
-			throw new IllegalArgumentException("File does not exist");
-		if ( fileFormat == null || fileFormat.equals(""))
-			throw new IllegalArgumentException("Illegal file format.");
-		
-		
-		mGarudaBackend.getCompatibleGadgetList(fileToDiscover, fileFormat);
+
+	/**
+	 * Asks the core for gadgets that accept {@code file} in {@code fileFormat} (for example
+	 * {@code genelist}). The extension is taken from the file name.
+	 */
+	public void discover(File file, String fileFormat) {
+		if (file == null || !file.isFile()) {
+			throw new IllegalArgumentException("File does not exist: " + file);
+		}
+		if (fileFormat == null || fileFormat.isBlank()) {
+			throw new IllegalArgumentException("File format is required");
+		}
+		mGarudaBackend.getCompatibleGadgetList(file, fileFormat);
 	}
-	
-	public void garudaDiscover(DiscoveryTouple discoveryTouple)
-	{
-		if ( discoveryTouple == null || discoveryTouple.getFileFormat() == null || discoveryTouple.getFileToDiscover()== null)
-			throw new IllegalArgumentException( "Incompatible discovery touple") ;
-		
-		mGarudaBackend.getCompatibleGadgetList(discoveryTouple.getFileToDiscover(), discoveryTouple.getFileFormat());
-	}
-	
-	public void sendFileTo(CompatibleGadgetDetails targetGadget, boolean isStream) throws NoFileToSendException
-	{
-		if (!isStream)
-			mGarudaBackend.sendDataToGadgetAsFile(targetGadget);
-		else
+
+	/** Sends the file from the last {@link #discover} call to a gadget. */
+	public void sendFileTo(CompatibleGadgetDetails targetGadget, boolean asStream) throws NoFileToSendException {
+		if (asStream) {
 			mGarudaBackend.sendDataToGadgetAsStream(targetGadget);
+		} else {
+			mGarudaBackend.sendDataToGadgetAsFile(targetGadget);
+		}
 	}
-	
-	public void sendPipelineReply (File pipelineFile, String fileFormat) throws JsonGenerationException, JsonMappingException, IOException, PipelineNotInitializedException
-	{
-		mPipelinePlugin.sendSendPipelineMessageToGadgetResponse(pipelineFile, fileFormat);
+
+	/** Closes the connection to the core. */
+	@Override
+	public void close() {
+		if (!mClosed) {
+			mClosed = true;
+			mGarudaBackend.stopService();
+		}
 	}
-	
-	public void sendPipelineOperationFailed (GarudaPipelineResponseCode pipelineResponseCode ) throws JsonGenerationException, JsonMappingException, IOException, PipelineNotInitializedException
-	{
-			mPipelinePlugin.sendPipelineFailedToGadgetResponse(pipelineResponseCode);
+
+	/** Handles one incoming file. Package-private so it can be tested without a core. */
+	static boolean handleIncomingFile(IncomingDataImporter importer, IncomingDataImporter.Request request, Listener listener) {
+		try {
+			if (importer.needsConfirmation(request) && !listener.confirmImport(request)) {
+				return false;
+			}
+			IncomingDataImporter.Result result = importer.importData(request);
+			listener.dataImported(result);
+			return true;
+		} catch (IOException | RuntimeException e) {
+			listener.importFailed(request, e);
+			return false;
+		}
 	}
-	
-	private boolean isNull(Object o){
-		return o == null;
-	}
-	
-	private String[] getColumnHeaders(String columnHeaders, String seperator) {
-		int len = columnHeaders.length();
-		columnHeaders.subSequence(1, len-2);
-		return columnHeaders.split(",");
-	}
-	
-	private boolean hasProperties(String senderName) {
-		Properties properties = FileManager.getProperties();
-		String propColumnHeaders = (String)properties.get("Garuda." + senderName + ".column_headers");
-		String propSeperator = (String)properties.get("Garuda." + senderName + ".seperator");
-		String propSkipHeader = (String)properties.get("Garuda." + senderName + ".skip_header");
-		return !isNull(propColumnHeaders) && !isNull(propSeperator) && !isNull(propSkipHeader);
-	}
-	
-	
-	
-	private void initGarudaListeners () {
-				
+
+	private void initGarudaListeners() {
 		mGarudaBackend.getIncomingRequestHandler().addLoadDataRequestActionListener(new LoadDataRequestActionListener() {
 
 			@Override
-			public void loadDataRequestReceivedAsFile(
-					File file, 
-					String senderId, 
-					String senderName,
-					String originDeviceId, 
-					String currentDeviceId, 
-					String fileName, 
-					String fileFormat) {
-				
-				if(!file.exists())
-					return;
-				
-				boolean hasSenderId = hasProperties(senderId);
-				boolean hasName = hasProperties(senderName);
-				
-				boolean hasProperties = hasSenderId || hasName;
-				ArrayList<Object[]> loadedFile = null; 
-				String[] columnHeaders = null;
-				String tableName = senderName + " (" + fileFormat + ")"; 
-				try {
-					
-					if(hasProperties) {
-						String key = hasSenderId ? senderId : senderName;
-						
-						Properties properties = FileManager.getProperties();
-						String propColumnHeaders = (String)properties.get("Garuda." + key + ".column_headers");
-						String propSeperator = (String)properties.get("Garuda." + key + ".seperator");
-						String propSkipHeader = (String)properties.get("Garuda." + key + ".skip_header");
-						
-	
-						columnHeaders = getColumnHeaders(propColumnHeaders, propSeperator);
-						boolean skipHeader = Boolean.getBoolean(propSkipHeader);
-						
-						loadedFile = FileManager.loadStructuredFile(file, propSeperator, skipHeader);
-						
-						
-					} else {
-						Object[] options = {"Continue","Cancel"};
-	
-						int n = JOptionPane.showOptionDialog(null,
-								"File Name: " + fileName + "\n" + 
-								"File Format: " + fileFormat + "\n" + 
-								"Sender Name: " + senderName + "\n" + 
-								"Sender ID: " + senderId + "\n" +
-								"File Location: " + file.getAbsolutePath() + "\n",
-						    "Garuda Import",
-						    JOptionPane.YES_NO_CANCEL_OPTION,
-						    JOptionPane.QUESTION_MESSAGE,
-						    null,
-						    options,
-						    options[0]);
-						
-						if(n == 1)
-							return;
-	
-						String path = file.getAbsolutePath();
-						String extension = FilenameUtils.getExtension(path);
-						
-						switch(extension) {
-						case "csv": 
-							columnHeaders = null;
-							loadedFile = FileManager.loadCSV(file,  false);
-							break; 
-						
-						case "txt": 
-							columnHeaders = new String[1];
-							columnHeaders[0] = fileFormat;
-							loadedFile = FileManager.loadTextFile(file, true);
-							break; 
-						
-						default:
-							columnHeaders = new String[1];
-							columnHeaders[0] = senderName;
-							loadedFile = FileManager.loadTextFile(file, true);
-							break; 
-						}
-						
-					}
-					
-					if(isNull(loadedFile) || isNull(columnHeaders)) {
-						JOptionPane.showMessageDialog(mParentFrame, "Failed to accept import data from the Garuda Platform.", "Import Error", JOptionPane.ERROR_MESSAGE);
-					} else {
-						mMainWindow.getTabbedPane().addTab(tableName, columnHeaders, null, loadedFile);
-					}
-				
-				} catch (SQLException e) {
-					MainWindow.showError(e);
-				} catch (IOException e) {
-					MainWindow.showError(e);
-				}
-			
+			public void loadDataRequestReceivedAsFile(File file, String senderId, String senderName,
+					String originDeviceId, String currentDeviceId, String fileName, String fileFormat) {
+				IncomingDataImporter importer = new IncomingDataImporter(mSettings.get());
+				IncomingDataImporter.Request request =
+						new IncomingDataImporter.Request(file, senderId, senderName, fileName, fileFormat);
+				boolean imported = handleIncomingFile(importer, request, mListener);
+				mGarudaBackend.sendLoadDataResponse(senderId, senderName,
+						imported ? GarudaResponseCode.RC200 : GarudaResponseCode.RC508,
+						originDeviceId, currentDeviceId);
 			}
 
 			@Override
 			public void loadDataRequestReceivedAsStream(byte[] receivedData, String senderId, String senderName,
 					String originDeviceId, String currentDeviceId, String fileName, String fileFormat) {
-
+				// RONE declares no stream inputs in gadget_config.xml, so the core should never
+				// send one. Answer "incompatible data type" rather than leave the sender waiting.
+				mGarudaBackend.sendLoadDataResponse(senderId, senderName, GarudaResponseCode.RC508,
+						originDeviceId, currentDeviceId);
 			}
 		});
-		
+
 		mGarudaBackend.getIncomingResponseHandler().addActivateGadgetResponseActionListener(new ActivateGadgetResponseActionListener() {
-			
 			@Override
 			public void gadgetActivationFailed(GarudaResponseCode response) {
-				JOptionPane.showMessageDialog(mParentFrame, "Activation Failed " + response.toString(), "Garuda Error", JOptionPane.ERROR_MESSAGE);
-
+				mActivated = false;
+				mListener.activationFailed(response == null ? "unknown" : response.id);
 			}
-			
+
 			@Override
 			public void gadgetActivated() {
-				//JOptionPane.showMessageDialog(mParentFrame, "Connected to Garuda ", "Garuda connection", JOptionPane.INFORMATION_MESSAGE);
+				mActivated = true;
+				mListener.activated();
 			}
-		}) ;
-		
+		});
+
 		mGarudaBackend.getIncomingResponseHandler().addGetCompatibleGadgetListResponseActionListener(new GetCompatibleGadgetListResponseActionListener() {
-			
 			@Override
 			public void noCompatibleGadgetsFound(GarudaResponseCode responseCode) {
-				JOptionPane.showMessageDialog(mParentFrame, "No compatible Gadgets " + responseCode.id, "Garuda Error", JOptionPane.ERROR_MESSAGE);
-				
+				mListener.discoveryFailed("No compatible gadgets were found (code " + code(responseCode) + ").");
 			}
-			
+
 			@Override
 			public void gotErrorOnCompatibleGadgetListRequest(GarudaResponseCode responseCode) {
-				JOptionPane.showMessageDialog(mParentFrame, "Error while getting compatible gadgets " + responseCode.id, "Garuda Error", JOptionPane.ERROR_MESSAGE);
+				mListener.discoveryFailed("Garuda could not list compatible gadgets (code " + code(responseCode) + ").");
 			}
-			
+
 			@Override
 			public void gotCompatibleGadgetList(List<CompatibleGadgetDetails> gadgetList) {
-				
-				getGarudaGlassPanel().showPanel(gadgetList);
-				
+				mListener.compatibleGadgetsFound(gadgetList);
 			}
-			
+
 			@Override
 			public void fileNotInOutBoundList(GarudaResponseCode responseCode) {
-				JOptionPane.showMessageDialog(mParentFrame, "File not in output list " + responseCode.id, "Garuda Error", JOptionPane.ERROR_MESSAGE);
+				mListener.discoveryFailed("This file type is not in RONE's output list in gadget_config.xml (code "
+						+ code(responseCode) + ").");
 			}
-		}) ;
-	
+		});
 	}
-	
+
+	private static String code(GarudaResponseCode responseCode) {
+		return responseCode == null ? "unknown" : responseCode.id;
+	}
 }

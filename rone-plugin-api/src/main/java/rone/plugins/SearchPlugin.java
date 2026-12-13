@@ -20,10 +20,20 @@ package rone.plugins;
 import org.pf4j.Plugin;
 import org.pf4j.PluginWrapper;
 
+/**
+ * Base class for a RONE search plugin. A plugin zip contains one subclass of this class
+ * (named in the {@code Plugin-Class} manifest entry) and one or more
+ * {@link SearchExtension}s annotated with {@code @org.pf4j.Extension}.
+ */
 public abstract class SearchPlugin extends Plugin {
 
+	/** For plugins built against PF4J 3.7 (RONE 1.x). */
+	@SuppressWarnings("deprecation")
 	protected SearchPlugin(PluginWrapper wrapper) {
 		super(wrapper);
 	}
-	
+
+	protected SearchPlugin() {
+		super();
+	}
 }

@@ -17,12 +17,12 @@
  */
 package rone.plugins;
 
-
+/** What a plugin can ask RONE to do. */
 public interface SearchCallback {
 
-	public abstract void startSearch(Search search);
-	
-	public abstract Selection getSelection();
-	
-}
+	/** Runs a search in the background and shows its results in a new tab. */
+	void startSearch(Search search);
 
+	/** The cells currently selected in the active tab (empty if none). */
+	Selection getSelection();
+}

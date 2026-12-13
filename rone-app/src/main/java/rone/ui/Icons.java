@@ -15,27 +15,29 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package rone.garuda;
+package rone.ui;
 
-import java.io.File;
+import java.net.URL;
 
-public class DiscoveryTouple {
-	private String fileFormat;
-	private File fileToDiscover ;
-	
-	public DiscoveryTouple(String fileFormat, File fileToDiscover) {
-		super();
-		this.fileFormat = fileFormat;
-		this.fileToDiscover = fileToDiscover;
+import javax.swing.ImageIcon;
+
+/** Loads RONE's icons from the jar ({@code /rone/icons}). */
+public final class Icons {
+
+	public static final String APP_ICON = "rone_icon.png";
+
+	private Icons() {
 	}
 
-	public String getFileFormat() {
-		return fileFormat;
+	/** The icon, or {@code null} if it is missing from the jar. */
+	public static ImageIcon load(String name) {
+		URL url = Icons.class.getResource("/rone/icons/" + name);
+		return url == null ? null : new ImageIcon(url);
 	}
-	
-	public File getFileToDiscover() {
-		return fileToDiscover;
+
+	/** The RONE window icon, or {@code null}. */
+	public static java.awt.Image appImage() {
+		ImageIcon icon = load(APP_ICON);
+		return icon == null ? null : icon.getImage();
 	}
-	
-	
 }

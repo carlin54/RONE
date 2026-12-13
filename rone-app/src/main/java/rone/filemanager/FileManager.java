@@ -11,254 +11,129 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package rone.filemanager;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Properties;
+import java.util.List;
 
-import rone.ui.MainWindow;
+/**
+ * File import and export used by the menus and by Garuda import.
+ */
+public final class FileManager {
 
-public class FileManager {
-	
-	private static final char CHAR_QUOTATION = '\"';
-	private static final String CHAR_COMMA = ",";
-	
-	public static void exportCSV(File file, ArrayList<Object[]> data) throws IOException  {
-		if(file.exists()) {
-			boolean success = file.delete();
-			if(!success)
-				throw new IOException("Could not delete existing file.");
+	/** The formats offered by File &gt; Import &gt; from File. */
+	public enum ImportFormat {
+		CSV("CSV", DelimitedText.COMMA),
+		TAB_DELIMITED("Tab Delimited Text", DelimitedText.TAB);
+
+		private final String mLabel;
+		private final char mSeparator;
+
+		ImportFormat(String label, char separator) {
+			mLabel = label;
+			mSeparator = separator;
 		}
-		
-		if(!file.createNewFile())
-			throw new IOException("Create file required to write out data.");
-		
-		
-		if(!file.canWrite())
-			throw new IOException("Cannot write to newly created file.");
-		
-		
-		
-		StringBuilder sb = new StringBuilder();
-		for(int i = 0; i < data.size(); i++) {
-			
-			Object[] row = data.get(i);
-			for(int j = 1; j < row.length-1; j++) {
-				sb.append("\"" + row[j-1].toString() + "\",");
+
+		public String getLabel() {
+			return mLabel;
+		}
+
+		public char getSeparator() {
+			return mSeparator;
+		}
+
+		@Override
+		public String toString() {
+			return mLabel;
+		}
+
+		/** Guesses the format from a file name: {@code .tsv}/{@code .tab}/{@code .txt} are tab-delimited. */
+		public static ImportFormat guess(String fileName) {
+			String lower = fileName.toLowerCase(java.util.Locale.ROOT);
+			if (lower.endsWith(".tsv") || lower.endsWith(".tab") || lower.endsWith(".txt")) {
+				return TAB_DELIMITED;
 			}
-			sb.append("\"" + row[row.length-1].toString() + "\"\n");
+			return CSV;
 		}
-		PrintWriter writer = new PrintWriter(file);
-		writer.write(sb.toString());
-		writer.close();
 	}
-	
-	public static ArrayList<Object[]> loadStructuredFile(File file, String seperator, boolean skipHeader) throws IOException {
-		
-		if (!file.exists()) 
-			return null;
-		
-		ArrayList<Object[]> data = new ArrayList<Object[]>();
-		
-		BufferedReader bufferReader = new BufferedReader(new FileReader(file));
-		
-		String line = null;
-		
-		if(skipHeader)
-			line = bufferReader.readLine();
-		
-		while((line = bufferReader.readLine()) != null) {
-			String[] parsedLine = line.split(seperator);
-			data.add(parsedLine);
+
+	private FileManager() {
+	}
+
+	/** Loads a delimited file whose first row holds the column names. */
+	public static TableData loadTable(File file, ImportFormat format) throws IOException {
+		return DelimitedText.readTable(file.toPath(), format.getSeparator(), true);
+	}
+
+	/**
+	 * Loads a delimited file with the column names given by the caller.
+	 *
+	 * @param skipFirstRow drop the first record (for files whose first row is a header
+	 *                     that should be replaced by {@code headers})
+	 */
+	public static TableData loadTable(File file, char separator, String[] headers, boolean skipFirstRow) throws IOException {
+		List<String[]> records = DelimitedText.read(file.toPath(), separator);
+		if (skipFirstRow && !records.isEmpty()) {
+			records = records.subList(1, records.size());
 		}
-		bufferReader.close();
-		
-		return data;
-			
+		return TableData.rectangular(headers, records);
 	}
-	
-	public static String[] loadCSVColumnHeaders(File file, String seperator) throws IOException {
-		ArrayList<String> identifiers = new ArrayList<String>();
-		BufferedReader bufferReader = new BufferedReader(new FileReader(file));
-		String line = bufferReader.readLine();
-		String[] parsedLine = line.split(seperator);
-		identifiers.addAll(Arrays.asList(parsedLine));
-		bufferReader.close();
-		int len = identifiers.size();
-		return identifiers.toArray(new String[len]);	
-	}
-	
-	public static String getSearchPluginDirectory() {
-		Path currentRelativePath = Paths.get("");
-		String location = currentRelativePath.toAbsolutePath().toString() + "\\plugins";
-		return location;
-	}
-	
-	public static boolean clearTemp() {
-		File tempDir = new File(getTemporaryDirectory());
-		if(tempDir.exists()) {
-			File[] files = tempDir.listFiles();
-			
-			for(File file : files) {
-				file.delete();
-			}
-			
-			return true;
-		}else {
-			return tempDir.mkdir();
-		}
-		
-	}
-	
-	public static String getTemporaryDirectory() {
-		Path currentRelativePath = Paths.get("");
-		String location = currentRelativePath.toAbsolutePath().toString() + "\\temp";
-		return location;
-	}
-	
-	public static String getIconDirectory() {
-		Path currentRelativePath = Paths.get("");
-		String location = currentRelativePath.toAbsolutePath().toString() + "\\icons";
-		return location;
-	}
-	
-	private static boolean isEncasedInQuotations(String str) {
-		int len = str.length();
-		return len > 2 ? str.charAt(0) == CHAR_QUOTATION && str.charAt(len-1) == CHAR_QUOTATION : false;
-	}
-	
-	private static String removeEncasing(String str){
-		int len = str.length();
-		return len > 2 ? str.substring(1,len-1) : "";
-	}
-	
-	private static String[] parseCSVLine(String line){
-		String[] splitLine = line.split(CHAR_COMMA);
-		for(int i = 0; i < splitLine.length; i++) {
-			String cell = splitLine[i];
-			if(isEncasedInQuotations(cell)) {
-				splitLine[i] = removeEncasing(cell);
+
+	/**
+	 * Loads a plain text file as a one-column table, one row per non-blank line.
+	 *
+	 * @param skipFirstLine drop the first line (a header)
+	 */
+	public static TableData loadLines(File file, String header, boolean skipFirstLine) throws IOException {
+		List<Object[]> rows = new ArrayList<>();
+		try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+			String line;
+			boolean first = true;
+			while ((line = reader.readLine()) != null) {
+				if (first) {
+					first = false;
+					if (line.startsWith("﻿")) {
+						line = line.substring(1);
+					}
+					if (skipFirstLine) {
+						continue;
+					}
+				}
+				if (!line.isBlank()) {
+					rows.add(new Object[] { line.strip() });
+				}
 			}
 		}
-		return splitLine;
+		return new TableData(new String[] { header }, rows);
 	}
-	
-	public static ArrayList<Object[]> loadCSV(File file, boolean skipHeader) throws IOException {
-		
-		if (!file.exists()) 
-			return null;
-		
-		ArrayList<Object[]> data = new ArrayList<Object[]>();
-		
-		BufferedReader bufferReader = new BufferedReader(new FileReader(file));
-		String line = null;
-		
-		if(skipHeader)
-			line = bufferReader.readLine();
-		
-		while((line = bufferReader.readLine()) != null) {
-			String[] parsedLine = parseCSVLine(line);
-			data.add(parsedLine);
-		}
-		
-		bufferReader.close();
-		
-		
-		return data;
-			
-	}
-	
-	public static ArrayList<Object[]> loadTextFile(File file, boolean skipHeader) throws IOException {
-		if (!file.exists()) 
-			return null;
-		
-		ArrayList<Object[]> data = new ArrayList<Object[]>();
-		
-		BufferedReader bufferReader = new BufferedReader(new FileReader(file));
-		String line = null;
-		
-		if(!skipHeader)
-			line = bufferReader.readLine();
-		
-		while((line = bufferReader.readLine()) != null) {
-			Object[] row = new Object[1];
-			row[0] = line;
-			data.add(row);
-		}
-		bufferReader.close();
-		
-		return data;
-	}
-	
-	public static File writeOutString(String data, String fileName) throws IOException {
-		
-		String path = fileName;
-		File file = new File(path);
-		
-		if(file.exists())
-			file.delete();
-		
-		FileWriter fr = new FileWriter(file, true);
-		fr.write(data);
-		fr.close();
 
-		
+	/** Writes a table as CSV (UTF-8), replacing the file if it exists. */
+	public static void exportCSV(File file, Object[] headers, List<Object[]> rows) throws IOException {
+		if (file == null) {
+			throw new IllegalArgumentException("No file chosen");
+		}
+		DelimitedText.write(file.toPath(), DelimitedText.COMMA, headers, rows);
+	}
+
+	/** Writes one value per line, for sending lists to other gadgets. */
+	public static Path writeLines(Path file, List<String> lines) throws IOException {
+		Files.write(file, lines, StandardCharsets.UTF_8);
 		return file;
 	}
-	
-	public static String getConfigFileLocation() {
-		Path currentRelativePath = Paths.get("");
-		return currentRelativePath.toAbsolutePath().toString() + "\\config.txt";
-	}
-	
-	private static Properties SINGLETON_PROPERTIES = null;
-	
-	public final static Properties getProperties(){
-		if(SINGLETON_PROPERTIES == null) {
-			SINGLETON_PROPERTIES = loadProperties();
-		}
-		return SINGLETON_PROPERTIES;
-	}
-	
-	private static Properties loadProperties() {
-		String location = getConfigFileLocation();
-		File configFile = new File(location);
 
-		Properties props = new Properties();
-		try {
-			configFile.createNewFile();
-		    FileReader reader = new FileReader(configFile);
-		    props.load(reader);
-		    reader.close();
-		} catch (FileNotFoundException ex) {
-			MainWindow.showError(ex);
-		} catch (IOException ex) {
-			MainWindow.showError(ex);
-		}
-		return props;
-		
+	/** Adds {@code .csv} when the chosen file name has no extension. */
+	public static File withCsvExtension(File file) {
+		String name = file.getName();
+		return name.contains(".") ? file : new File(file.getParentFile(), name + ".csv");
 	}
-	
-	public static void storeProperties(Properties properties) {
-		File configFile = new File(getConfigFileLocation());
-		FileWriter writer;
-		try {
-			writer = new FileWriter(configFile);
-			properties.store(writer, "RONE Application Properties");
-			writer.close();
-		} catch (IOException e) {
-			MainWindow.showError(e);
-		}
-		
-	}
-	
 }
-
