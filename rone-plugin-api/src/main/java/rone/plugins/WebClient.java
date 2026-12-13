@@ -145,6 +145,20 @@ public class WebClient {
 				if (!isRetryable(response.getStatus()) || attempt == mMaxAttempts) {
 					return response;
 				}
+			} catch (javax.net.ssl.SSLHandshakeException e) {
+				if (!isCertificateProblem(e)) {
+					// A reset during the handshake is worth another try.
+					last = e;
+					if (attempt == mMaxAttempts) {
+						break;
+					}
+					pause(attempt);
+					continue;
+				}
+				// An untrusted certificate will not change on a retry.
+				throw new javax.net.ssl.SSLHandshakeException("Could not make a secure connection to " + host(url)
+						+ ": its certificate is not trusted by this Java (" + System.getProperty("java.version")
+						+ ") or by the operating system. Updating Java usually fixes this. (" + e.getMessage() + ")");
 			} catch (IOException e) {
 				last = e;
 				if (attempt == mMaxAttempts) {
@@ -154,6 +168,24 @@ public class WebClient {
 			pause(attempt);
 		}
 		throw last != null ? last : new IOException("No response from " + url);
+	}
+
+	static boolean isCertificateProblem(Throwable e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof java.security.cert.CertificateException
+					|| (t.getMessage() != null && t.getMessage().contains("PKIX"))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String host(String url) {
+		try {
+			return new URL(url).getHost();
+		} catch (java.net.MalformedURLException e) {
+			return url;
+		}
 	}
 
 	static boolean isRetryable(int status) {
@@ -172,6 +204,9 @@ public class WebClient {
 	private Response once(String method, String url, String accept, String contentType, String body)
 			throws IOException {
 		HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+		if (connection instanceof javax.net.ssl.HttpsURLConnection) {
+			((javax.net.ssl.HttpsURLConnection) connection).setSSLSocketFactory(SystemTrust.socketFactory());
+		}
 		try {
 			connection.setRequestMethod(method);
 			connection.setConnectTimeout(mConnectTimeoutMillis);

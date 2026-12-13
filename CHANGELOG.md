@@ -24,7 +24,7 @@ the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 - The Reactome plugin calls the current Reactome Analysis Service directly, with paging.
 - The TargetMine plugin calls the InterMine REST API directly. The InterMine client library is no longer needed.
 - The Percellome plugin uses the species you choose for probe searches too, and reports clearly that the Percellome service is offline (since 2025).
-- Network calls have timeouts and retry on temporary errors.
+- Network calls have timeouts and retry on temporary errors. HTTPS certificates are checked against Java's and the operating system's authorities, so an old Java 8 (as Garuda installs) can still reach services with newer certificates, such as g:Profiler's.
 - Updated libraries: PF4J 3.16, org.json, commons-io, SLF4J 2. log4j 1.x is replaced by reload4j.
 - The licence is stated correctly as GPL v3 (the README said LGPL; the LICENCE file and source headers are GPL v3).
 

@@ -211,7 +211,7 @@ RONE ships with nine plugins. Each has its own submenu under *Plugins*:
 | TargetMine | Pathways per gene (drug-target warehouse) | human, or all | one gene at a time |
 | InterMine | Pathways or GO annotations per gene, from HumanMine, MouseMine, FlyMine, WormMine, YeastMine and AllianceMine (rat, zebrafish) | one menu per mine | one gene at a time |
 | Ensembl | Ensembl gene ID, name, biotype, chromosome, start, end, strand, assembly | human, mouse, rat | up to 1000 genes per request |
-| UniProt | Reviewed (Swiss-Prot) protein accession, name, length, function, location, disease | human, mouse, rat | one gene at a time |
+| UniProt | Reviewed (Swiss-Prot) protein accession, name, length, function, location, disease; unreviewed (TrEMBL) entries when a gene has no reviewed one, marked in *Review Status* | human, mouse, rat | one gene at a time |
 | g:Profiler | *Functional Enrichment of Selection*: GO, KEGG, Reactome, WikiPathways, TF, HPO terms enriched in the selected list (adjusted p < 0.05). *Convert to Ensembl IDs* | human, mouse, rat | the whole selection as one list |
 | STRING | *Interaction Partners*: the 10 strongest partners of each gene, with evidence scores. *Functional Enrichment of Selection* | human, mouse, rat | partners: 50 genes per request; enrichment: the whole selection |
 | NCBI | *Gene Summaries*: NCBI Gene ID, official name, location, aliases, RefSeq summary. *GEO Data Sets*: up to 20 GEO series mentioning each gene | human, mouse, rat | one gene at a time, at most 3 requests a second |
@@ -415,6 +415,7 @@ Start RONE with one of these Java options: `-Drone.reactome.url=…`, `-Drone.ta
 |---|---|
 | *"Unable to connect to the Garuda Platform"* when sending | Start Garuda first. RONE talks to the Garuda core on `localhost:9000`. RONE also works without Garuda; only *to Garuda* and receiving data need it |
 | A search tab shows an error | Check your internet connection and that the service is up. Percellome is offline. Run `./build.sh livecheck` (from source) to test every service at once |
+| *"Could not make a secure connection … certificate is not trusted"* | Your Java is too old to know the site's certificate authority, and the operating system doesn't know it either. Install a current Java 8 (or newer) and start Garuda again |
 | A search gives no rows | The database doesn't know that symbol in that species. Check the case: *TP53* (human), *Trp53* (mouse), *Tp53* (rat) |
 | The Plugins menu says *No plugins installed* | The `plugins` folder must be next to `RONE-2.0.0.jar`. Run the self-test to see which plugins load |
 | `UnsupportedClassVersionError` | Java is older than 8. Install Java 8 or newer |

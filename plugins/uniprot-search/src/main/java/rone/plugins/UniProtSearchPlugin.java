@@ -29,7 +29,8 @@ import org.pf4j.Extension;
 import org.pf4j.PluginWrapper;
 
 /**
- * Looks up reviewed (Swiss-Prot) UniProtKB entries for each selected gene symbol, through the
+ * Looks up reviewed (Swiss-Prot) UniProtKB entries for each selected gene symbol, or the
+ * unreviewed (TrEMBL) entries when a gene has no reviewed one, through the
  * UniProt REST API ({@code rest.uniprot.org/uniprotkb/search}), asking for tab-separated text.
  * UniProt data is CC BY 4.0.
  */
@@ -67,7 +68,10 @@ public class UniProtSearchPlugin extends SearchPlugin {
 				"Length", "Function [CC]", "Subcellular location [CC]", "Involvement in disease" };
 
 		public static final String[] COLUMNS = { "Gene Symbol", "UniProt Accession", "Entry Name", "Primary Gene",
-				"Protein Name", "Organism", "Length", "Function", "Subcellular Location", "Disease" };
+				"Protein Name", "Organism", "Length", "Function", "Subcellular Location", "Disease", "Review Status" };
+
+		public static final String REVIEWED = "Swiss-Prot (reviewed)";
+		public static final String UNREVIEWED = "TrEMBL (unreviewed)";
 
 		private final WebClient mClient;
 		private final String mBaseUrl;
@@ -91,7 +95,12 @@ public class UniProtSearchPlugin extends SearchPlugin {
 		}
 
 		static String query(String gene, Species species) {
-			return "(gene_exact:" + quote(gene) + ") AND (organism_id:" + species.taxonId() + ") AND (reviewed:true)";
+			return query(gene, species, true);
+		}
+
+		static String query(String gene, Species species, boolean reviewed) {
+			return "(gene_exact:" + quote(gene) + ") AND (organism_id:" + species.taxonId() + ")"
+					+ (reviewed ? " AND (reviewed:true)" : "");
 		}
 
 		/** Quotes a symbol that contains anything but letters, digits, '-', '_' or '.'. */
@@ -100,7 +109,11 @@ public class UniProtSearchPlugin extends SearchPlugin {
 		}
 
 		String url(String gene) {
-			return mBaseUrl + "/uniprotkb/search?query=" + WebClient.encode(query(gene, mSpecies)) + "&fields="
+			return url(gene, true);
+		}
+
+		String url(String gene, boolean reviewed) {
+			return mBaseUrl + "/uniprotkb/search?query=" + WebClient.encode(query(gene, mSpecies, reviewed)) + "&fields="
 					+ String.join(",", FIELDS) + "&format=tsv&size=25";
 		}
 
@@ -113,7 +126,12 @@ public class UniProtSearchPlugin extends SearchPlugin {
 				}
 				String gene = g.toString().trim();
 				try {
-					rows.addAll(parse(gene, mClient.get(url(gene), "text/plain").requireOk()));
+					List<Object[]> found = parse(gene, mClient.get(url(gene, true), "text/plain").requireOk());
+					if (found.isEmpty()) {
+						// Some genes (rat Egfr, for one) have only unreviewed TrEMBL entries.
+						found = parse(gene, mClient.get(url(gene, false), "text/plain").requireOk(), UNREVIEWED);
+					}
+					rows.addAll(found);
 				} catch (IOException e) {
 					throw new IllegalStateException("UniProt search for " + gene + " failed: " + e.getMessage(), e);
 				}
@@ -126,6 +144,10 @@ public class UniProtSearchPlugin extends SearchPlugin {
 		 * shift values. The "FUNCTION: " style prefixes UniProt puts on comment fields are removed.
 		 */
 		static List<Object[]> parse(String gene, String tsv) {
+			return parse(gene, tsv, REVIEWED);
+		}
+
+		static List<Object[]> parse(String gene, String tsv, String status) {
 			List<Object[]> rows = new ArrayList<>();
 			String[] lines = tsv.replace("\r", "").split("\n");
 			if (lines.length == 0 || lines[0].trim().isEmpty()) {
@@ -151,6 +173,7 @@ public class UniProtSearchPlugin extends SearchPlugin {
 					String value = at == null || at >= cells.length ? "" : cells[at];
 					row[f + 1] = clean(value);
 				}
+				row[COLUMNS.length - 1] = status;
 				rows.add(row);
 			}
 			return rows;

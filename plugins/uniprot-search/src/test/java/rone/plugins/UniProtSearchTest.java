@@ -44,7 +44,27 @@ class UniProtSearchTest {
 		assertThat(rows).hasSize(1);
 		assertThat(rows.get(0)).containsExactly("TP53", "P04637", "P53_HUMAN", "TP53", "Cellular tumor antigen p53",
 				"Homo sapiens (Human)", "393", "Multifunctional transcription factor.", "Cytoplasm. Nucleus",
-				"Li-Fraumeni syndrome");
+				"Li-Fraumeni syndrome", "Swiss-Prot (reviewed)");
+	}
+
+	@Test
+	void fallsBackToUnreviewedEntries() {
+		server.handle(r -> r.query.contains("reviewed:true") ? Reply.text("Entry\tEntry Name\n")
+				: Reply.text("Entry\tEntry Name\nQ9QX70\tQ9QX70_RAT\n"));
+		List<Object[]> rows = search(Species.RAT).getSearchResults(new Object[] { "Egfr" });
+		assertThat(rows).hasSize(1);
+		assertThat(rows.get(0)[1]).isEqualTo("Q9QX70");
+		assertThat(rows.get(0)[10]).isEqualTo("TrEMBL (unreviewed)");
+		assertThat(server.requests()).hasSize(2);
+		assertThat(server.requests().get(1).query).contains("(gene_exact:Egfr) AND (organism_id:10116)&")
+				.doesNotContain("reviewed");
+	}
+
+	@Test
+	void noEntriesAtAllMeansNoRows() {
+		server.handle(r -> Reply.text("Entry\tEntry Name\n"));
+		assertThat(search(Species.HUMAN).getSearchResults(new Object[] { "NOTAGENE123" })).isEmpty();
+		assertThat(server.requests()).hasSize(2);
 	}
 
 	@Test
