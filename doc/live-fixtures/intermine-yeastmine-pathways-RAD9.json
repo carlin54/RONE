@@ -1,0 +1,2 @@
+{"modelName":"genomic","columnHeaders":["Gene > Primary DBID","Gene > Standard Name","Gene > Name","Gene > Organism > Name","Gene > Pathways > Identifier","Gene > Pathways > Name"],"rootClass":"Gene","start":0,"views":["Gene.primaryIdentifier","Gene.symbol","Gene.name","Gene.organism.name","Gene.pathways.identifier","Gene.pathways.name"],"results":[
+],"executionTime":"2026.12.13 05:54::58","wasSuccessful":true,"error":null,"statusCode":200}

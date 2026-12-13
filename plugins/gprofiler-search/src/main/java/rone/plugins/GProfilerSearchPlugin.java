@@ -252,7 +252,8 @@ public class GProfilerSearchPlugin extends SearchPlugin {
 				if (converted.isEmpty() || "None".equals(converted)) {
 					continue;
 				}
-				rows.add(new Object[] { text(c, "incoming"), converted, text(c, "name"), text(c, "description"),
+				rows.add(new Object[] { text(c, "incoming"), converted, text(c, "name"),
+						text(c, "description").replaceAll("\\s*\\[Source:[^\\]]*\\]\\s*$", ""),
 						text(c, "namespaces") });
 			}
 			return rows;
