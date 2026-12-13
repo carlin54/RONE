@@ -19,26 +19,22 @@ A demonstration video of version 1 is [on YouTube](https://www.youtube.com/watch
 
 ## Contents
 
-1. [Install](#install)
-2. [Quick start](#quick-start)
-3. [Manual](#manual)
-   - [Import a file](#import-a-file)
-   - [Sort a table](#sort-a-table)
-   - [Select cells and copy them to a new table](#select-cells-and-copy-them-to-a-new-table)
-   - [Export to a file](#export-to-a-file)
-   - [Search Reactome and TargetMine](#search-reactome-and-targetmine)
-   - [Join two tables](#join-two-tables)
-   - [Receive data from another gadget](#receive-data-from-another-gadget)
-   - [Import settings for other gadgets (config.txt)](#import-settings-for-other-gadgets-configtxt)
-   - [Send data to another gadget](#send-data-to-another-gadget)
-4. [RONE in the Garuda ecosystem: worked examples](#rone-in-the-garuda-ecosystem-worked-examples)
-5. [Other data sources](#other-data-sources)
-6. [Troubleshooting](#troubleshooting)
-7. [Building from source](#building-from-source)
-8. [What is and isn't verified](#what-is-and-isnt-verified)
-9. [Licence](#licence)
+Click a heading below to expand it.
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Manual](#manual)
+- [RONE in the Garuda ecosystem](#rone-in-the-garuda-ecosystem)
+- [Other data sources](#other-data-sources)
+- [Troubleshooting](#troubleshooting)
+- [Building from source](#building-from-source)
+- [What is and isn't verified](#what-is-and-isnt-verified)
+- [Licence](#licence)
 
 ## Install
+
+<details>
+<summary>How to install RONE</summary>
 
 You need the Garuda platform (the Community Pack 1.4 is the current release) and Java 8 or
 newer. Garuda's installer sets up Java 8; check with `java -version`.
@@ -57,7 +53,7 @@ The gadget folder contains:
 |---|---|
 | `RONE-2.0.0.jar` | The application (it can also be run on its own: `java -jar RONE-2.0.0.jar`) |
 | `plugins/` | The Reactome, TargetMine and Percellome search plugins |
-| `config.txt` | [Import settings](#import-settings-for-other-gadgets-configtxt) for data that other gadgets send |
+| `config.txt` | [Import settings](#manual) for data that other gadgets send |
 | `gadget_config.xml`, `icons/`, `snapshots/` | What Garuda needs to list and launch RONE |
 
 To check an installation without opening any windows, run this in the gadget folder:
@@ -68,6 +64,8 @@ java -cp RONE-2.0.0.jar rone.app.SelfTest
 
 It checks the Java version, the GarudaSDK, `config.txt`, that every plugin starts, and every
 join type, then prints `All checks passed.`
+
+</details>
 
 ## Quick start
 
@@ -83,7 +81,8 @@ drives the real application. Search results in the pictures are real answers fro
 and TargetMine, recorded on 2026-12-13 ([doc/live-fixtures](doc/live-fixtures/README.md)).
 Windows draws a title bar around each window; the pictures leave it out.
 
-### Import a file
+<details>
+<summary>How to import a file</summary>
 
 RONE reads comma-separated (`.csv`) and tab-delimited text. The first row gives the column names.
 
@@ -103,7 +102,10 @@ RONE reads comma-separated (`.csv`) and tab-delimited text. The first row gives 
 Quoted fields, commas inside quotes, and files with a byte-order mark are handled. An empty
 file is reported as an error instead of opening an empty tab.
 
-### Sort a table
+</details>
+
+<details>
+<summary>How to sort a table</summary>
 
 Right-click a column header to sort by that column.
 
@@ -117,7 +119,10 @@ Numbers sort as numbers (so 10 comes after 9), and text sorts alphabetically.
 
 ![Sorted by Log2FC, descending](doc/images/manual/05b-sorted-descending.png)
 
-### Select cells and copy them to a new table
+</details>
+
+<details>
+<summary>How to select cells and copy them to a new table</summary>
 
 - Click a cell, or drag across several cells. Ctrl-click adds more cells.
 - Click a **column header** to select the whole column; Ctrl-click more headers to add columns.
@@ -129,13 +134,19 @@ To copy the selection into a new tab, choose *File › Export › to Table* and 
 ![Naming the new table](doc/images/manual/05d-export-to-table-name.png)
 ![The new table](doc/images/manual/05e-new-table.png)
 
-### Export to a file
+</details>
+
+<details>
+<summary>How to export to a file</summary>
 
 Choose *File › Export › to File*, choose a folder and a name, and click **Save**. RONE writes a
 CSV file with the column names first and the rows in the order you see them, sorted as shown.
 If the file exists, RONE asks before replacing it.
 
-### Search Reactome and TargetMine
+</details>
+
+<details>
+<summary>How to search Reactome and TargetMine</summary>
 
 Plugins search online databases for the values you select, usually gene symbols, and put the
 answers in a new tab. Select the genes first; then choose a search from the *Plugins* menu.
@@ -175,7 +186,10 @@ Pathways Name, Organism Name, Gene Pathways Label 1 and 2 (the KEGG pathway clas
 service has been **offline since 2025**. NIHS says it is down for a system update. Searches
 fail with a message saying so. See [Other data sources](#other-data-sources).
 
-### Join two tables
+</details>
+
+<details>
+<summary>How to join two tables</summary>
 
 A join puts two tables side by side wherever chosen columns hold the same value, much like
 `VLOOKUP` in a spreadsheet or `JOIN` in SQL. Open *Table › Join Table* and work down the
@@ -206,11 +220,14 @@ The seven join types:
 The join runs in RONE's database, so large tables are fine. Only "=" matches are supported.
 The result is an ordinary table: you can sort it, export it, search it or join it again.
 
-### Receive data from another gadget
+</details>
+
+<details>
+<summary>How to receive data from another gadget</summary>
 
 When another gadget sends RONE data (in that gadget, choose RONE as the target), RONE opens it
 as a new table named after the sender. If `config.txt` has no
-[import setting](#import-settings-for-other-gadgets-configtxt) for the sender, RONE first asks:
+[import setting](#manual) for the sender, RONE first asks:
 
 ![Confirming data from Gene ID Converter](doc/images/manual/13-receive-from-gadget.png)
 ![The received table](doc/images/manual/14-received-table.png)
@@ -220,7 +237,10 @@ Without a setting, a `.csv` or `.tsv` file uses its first row as column names. A
 format. RONE accepts `txt` and `csv` files in the `genelist`, `ensemble` and `txt`/`csv`
 formats.
 
-### Import settings for other gadgets (config.txt)
+</details>
+
+<details>
+<summary>How to set import settings for other gadgets (config.txt)</summary>
 
 Some gadgets send tables without a header row. An import setting tells RONE the column names,
 the separator, and whether to drop the first line. With a setting, RONE imports that gadget's
@@ -246,7 +266,10 @@ Garuda.My\ Example\ Gadget.skip_header=true
 A gadget's UUID is the name of its folder under `<Garuda folder>\gadgets\`, and is also in its
 `gadget_config.xml`. RONE reads `config.txt` each time data arrives, so changes need no restart.
 
-### Send data to another gadget
+</details>
+
+<details>
+<summary>How to send data to another gadget</summary>
 
 1. Select what to send. For a gene list, click the **Gene** column header.
 2. Choose *File › Export › to Garuda* and a format. Use *Genelist* for gene symbols and *Ensemble* for Ensembl IDs, as a `.txt` file (one per line) or `.csv`.
@@ -259,34 +282,55 @@ A gadget's UUID is the name of its folder under `<Garuda folder>\gadgets\`, and 
 The gadgets listed depend on what you have installed. The list above is illustrative (in the
 screenshot test, a stand-in core supplies it).
 
-## RONE in the Garuda ecosystem: worked examples
+</details>
+
+## RONE in the Garuda ecosystem
 
 These workflows use gadgets from the Garuda 1.4 Community Pack. RONE's side of each one is
 covered by the automated tests. The other gadgets are described from their published
 input and output formats (in their `gadget_config.xml`), not from tests; see
 [What is and isn't verified](#what-is-and-isnt-verified).
 
-**1. From a differential-expression list to enriched pathways**
+<details>
+<summary>1. From a differential-expression list to enriched pathways</summary>
+
 1. Import your results table (gene symbol, log2 fold change, p-value), as in [`examples/expression.csv`](examples/expression.csv).
 2. Sort by PValue and select the significant genes in the **Gene** column.
 3. *Export › to Garuda › as Genelist (txt)* → **Enrichr** or **PANTHER** for an enrichment analysis, or → **Reactome Pathways Browser** to see the genes painted on pathway diagrams.
 
-**2. Mixed identifiers → one table**
+</details>
+
+<details>
+<summary>2. Mixed identifiers → one table</summary>
+
 1. Send a gene list from RONE to **Gene ID Converter** (accepts `genelist` txt). It maps HGNC symbols to Entrez, Ensembl, UniProt and other IDs.
-2. Send the converted table back to RONE. Add an [import setting](#import-settings-for-other-gadgets-configtxt) for Gene ID Converter so it arrives with proper column names and without the question.
+2. Send the converted table back to RONE. Add an [import setting](#manual) for Gene ID Converter so it arrives with proper column names and without the question.
 3. Join it to your data on the symbol column, so every row has every identifier.
 
-**3. Pathways from two databases side by side**
+</details>
+
+<details>
+<summary>3. Pathways from two databases side by side</summary>
+
 1. Select your genes and run both *Reactome › with Gene Symbols* and *TargetMine › with Human Gene Symbols*.
 2. Join the Reactome tab and the TargetMine tab on **Gene Symbol** with INNER to see where they agree. Use LEFT EXCLUSIVE to see the pathways only Reactome reports.
 3. Export the result to a file, or send the pathway column to another gadget.
 
-**4. Collect results from other gadgets**
+</details>
+
+<details>
+<summary>4. Collect results from other gadgets</summary>
+
 The **Reactome gadget** sends `csv` tables. With the shipped `config.txt` setting for its UUID
 (`1bd616c8-…`), they arrive as tables with named columns, ready to join with your own data or
 with a TargetMine search.
 
+</details>
+
 ## Other data sources
+
+<details>
+<summary>Which other databases could RONE search</summary>
 
 [doc/DATA-SOURCES.md](doc/DATA-SOURCES.md) surveys databases that could become plugins, each
 checked live: HumanMine/MouseMine, Ensembl, g:Profiler, STRING, UniProt, NCBI E-utilities,
@@ -297,7 +341,12 @@ WikiPathways, Enrichr, PANTHER and KEGG, ranked with their licences. The short v
 Every plugin's address can be changed without rebuilding, for a mirror or if a service moves:
 start RONE with `-Drone.reactome.url=…`, `-Drone.targetmine.url=…` or `-Drone.percellome.url=…`.
 
+</details>
+
 ## Troubleshooting
+
+<details>
+<summary>Common problems and fixes</summary>
 
 | Problem | What to do |
 |---|---|
@@ -305,10 +354,15 @@ start RONE with `-Drone.reactome.url=…`, `-Drone.targetmine.url=…` or `-Dron
 | A search tab shows an error | Check your internet connection and that the service is up ([Reactome](https://reactome.org), [TargetMine](https://targetmine.mizuguchilab.org)). Percellome is offline |
 | The Plugins menu says *No plugins installed* | The `plugins` folder must be next to `RONE-2.0.0.jar`. Run the self-test to see which plugins load |
 | `UnsupportedClassVersionError` | Java is older than 8. Install Java 8 or newer |
-| Data from a gadget has wrong or missing column names | Add an [import setting](#import-settings-for-other-gadgets-configtxt) for that gadget |
+| Data from a gadget has wrong or missing column names | Add an [import setting](#manual) for that gadget |
 | Anything else | Run `java -cp RONE-2.0.0.jar rone.app.SelfTest` in the gadget folder and include its output in a bug report |
 
+</details>
+
 ## Building from source
+
+<details>
+<summary>How to build and test RONE</summary>
 
 You need a JDK 17 or newer (the code is compiled for Java 8, but the test tools need 17).
 Maven is downloaded automatically by the wrapper if you don't have it.
@@ -328,7 +382,12 @@ if it is installed. Set `JAVA8_HOME` to run the self-test on a real Java 8.
 The project layout, test suites and how to add a plugin are described in
 [doc/DEVELOPING.md](doc/DEVELOPING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
+</details>
+
 ## What is and isn't verified
+
+<details>
+<summary>What the tests cover, and what still needs checking by hand</summary>
 
 - **Tested automatically (on every build):**
   - 349 unit and UI tests. The UI tests click through the real windows.
@@ -339,6 +398,7 @@ The project layout, test suites and how to add a plugin are described in
   - Reactome (release 98) and TargetMine (release 26r3) searches.
   - Garuda 1.4's gadget folder layout.
   - The self-test on a real Java 8 runtime.
+- **Acceptance test:** [doc/UAT.md](doc/UAT.md) is a step-by-step check, starting from installing the zip in Garuda.
 - **Not yet verified:**
   - A full round trip through a real Garuda 1.4 core, with real gadgets sending to and receiving from RONE.
   - Installing through the Gadget Installer.
@@ -347,6 +407,8 @@ The project layout, test suites and how to add a plugin are described in
   - Percellome is offline.
   - GarudaSDK 2.0 (the latest; the 1.4 pack ships the same jar) depends on Jackson 1.9, which is no longer maintained.
   - The SDK closes the gadget when Garuda sends "terminate".
+
+</details>
 
 ## Licence
 
