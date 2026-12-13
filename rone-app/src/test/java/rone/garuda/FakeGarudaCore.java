@@ -27,9 +27,9 @@ import jp.sbi.garuda.backend.protocol.ProtocolStructure;
  * <p>This is not the real core: it does not know about installed gadgets or check
  * gadget_config.xml. It only proves that RONE speaks the protocol correctly.
  */
-final class FakeGarudaCore implements AutoCloseable {
+public final class FakeGarudaCore implements AutoCloseable {
 
-	static final int PORT = 9000;
+	public static final int PORT = 9000;
 
 	private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -39,7 +39,7 @@ final class FakeGarudaCore implements AutoCloseable {
 	private volatile PrintWriter mOut;
 	private final Thread mThread;
 
-	FakeGarudaCore() throws IOException {
+	public FakeGarudaCore() throws IOException {
 		mServer = new ServerSocket();
 		mServer.setReuseAddress(true);
 		mServer.bind(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), PORT));
@@ -49,7 +49,7 @@ final class FakeGarudaCore implements AutoCloseable {
 	}
 
 	/** True if nothing else is using port 9000, so the test can run. */
-	static boolean portIsFree() {
+	public static boolean portIsFree() {
 		try (ServerSocket probe = new ServerSocket()) {
 			probe.setReuseAddress(true);
 			probe.bind(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), PORT));
@@ -76,7 +76,7 @@ final class FakeGarudaCore implements AutoCloseable {
 	}
 
 	/** The next message from the gadget, parsed, or fails after 10 seconds. */
-	JsonNode next() throws Exception {
+	public JsonNode next() throws Exception {
 		String line = mReceived.poll(10, TimeUnit.SECONDS);
 		if (line == null) {
 			throw new AssertionError("The gadget sent nothing within 10 seconds");
@@ -88,7 +88,7 @@ final class FakeGarudaCore implements AutoCloseable {
 	}
 
 	/** The next message, which must have the given header id. */
-	JsonNode expect(String id) throws Exception {
+	public JsonNode expect(String id) throws Exception {
 		JsonNode node = next();
 		if (node == null) {
 			throw new AssertionError("Connection closed while waiting for " + id);
@@ -101,7 +101,7 @@ final class FakeGarudaCore implements AutoCloseable {
 	}
 
 	/** True if the gadget closed the connection within the timeout. */
-	boolean awaitDisconnect(long seconds) throws InterruptedException {
+	public boolean awaitDisconnect(long seconds) throws InterruptedException {
 		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
 		while (System.nanoTime() < end) {
 			String line = mReceived.poll(100, TimeUnit.MILLISECONDS);
@@ -112,11 +112,11 @@ final class FakeGarudaCore implements AutoCloseable {
 		return false;
 	}
 
-	void send(ProtocolStructure message) throws Exception {
+	public void send(ProtocolStructure message) throws Exception {
 		sendRaw(GarudaProtocolJSONHandler.getInstance().getJSONFromClass(message));
 	}
 
-	void sendRaw(String line) {
+	public void sendRaw(String line) {
 		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 		while (mOut == null && System.nanoTime() < end) {
 			Thread.onSpinWait();
@@ -128,7 +128,7 @@ final class FakeGarudaCore implements AutoCloseable {
 	}
 
 	/** Drops the connection, as the core does when it shuts down. */
-	void disconnect() throws IOException {
+	public void disconnect() throws IOException {
 		Socket client = mClient;
 		if (client != null) {
 			client.close();

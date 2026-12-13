@@ -46,6 +46,8 @@
     <assertj-swing.version>3.17.1</assertj-swing.version>
     <mockito.version>5.25.0</mockito.version>
     <awaitility.version>4.4.0</awaitility.version>
+    <!-- Filled in by JaCoCo; empty default so surefire's @{argLine} always resolves. -->
+    <argLine></argLine>
   </properties>
 
   <repositories>

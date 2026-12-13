@@ -582,11 +582,18 @@ public final class TableJoinDialog extends JFrame  {
 			DefaultComboBoxModel<String> updateModel = generateModel(choiceExclude);
 			boolean hadSelection = hasSelection(choiceUpdate);
 			Object selectedItem =  choiceUpdate.getSelectedItem();
-			choiceUpdate.setModel(updateModel);
-			if(hadSelection) {
-				choiceUpdate.setSelectedItem(selectedItem);
-			}else {
-				choiceUpdate.setSelectedIndex(-1);
+			// Rebuilding the list re-fires selection events; without this guard the
+			// column lists of an already chosen table were reset every time a picker opened.
+			mRefreshingChoices = true;
+			try {
+				choiceUpdate.setModel(updateModel);
+				if (hadSelection && updateModel.getIndexOf(selectedItem) >= 0) {
+					choiceUpdate.setSelectedItem(selectedItem);
+				} else {
+					choiceUpdate.setSelectedIndex(-1);
+				}
+			} finally {
+				mRefreshingChoices = false;
 			}
 		}
 		
@@ -632,7 +639,9 @@ public final class TableJoinDialog extends JFrame  {
 		@SuppressWarnings({ "unchecked", "rawtypes" })
 		@Override
 		public void itemStateChanged(ItemEvent e) {
-        	choiceTableSelectA.getSelectedItem();
+			if (mRefreshingChoices) {
+				return;
+			}
             if(e.getStateChange() == ItemEvent.SELECTED){
                 String selected = (String) e.getItem();
                 Tab tab = mDatabaseTabbedPane.getTab(selected);
@@ -647,6 +656,9 @@ public final class TableJoinDialog extends JFrame  {
                 }
                 mExcludeColumn.setModel(newExclude);
                 mIncludeColumn.setModel(new DefaultListModel<>());
+                if (mChoiceTablePopupMenuListener != null) {
+                	mChoiceTablePopupMenuListener.processChoice(mComboBoxToListenToModify, mComboBoxToListenTo);
+                }
 
         		
         		mIncludeAllButton.setEnabled(true);
@@ -1200,7 +1212,12 @@ public final class TableJoinDialog extends JFrame  {
 		tableJoinConstraints.setEnabled(false);
 		tableJoinConstraints.setRowSelectionAllowed(true);
 		tableJoinConstraints.setColumnSelectionAllowed(false);
-		
+
+		// Fill the table pickers now, not only when their popup opens, so they can be
+		// used from the keyboard (and by automated tests).
+		if (mChoiceTablePopupMenuListener != null) {
+			mChoiceTablePopupMenuListener.popupMenuWillBecomeVisible(null);
+		}
 	}
 	
 	private ChoiceTableSelectListener mChoiceSelectTableASelectListener;
@@ -1235,6 +1252,9 @@ public final class TableJoinDialog extends JFrame  {
 	private TextFieldNewTableNameKeyListener mTextFieldNewTableNameKeyListener; 
 	
 	private ChoiceTablePopupMenuListener mChoiceTablePopupMenuListener;
+
+	/** True while the table pickers are being rebuilt, so their selection events are ignored. */
+	private boolean mRefreshingChoices;
 	
 	private ButtonJoinTableActionListener mButtonJoinTableActionListener;
 	
