@@ -34,10 +34,10 @@ public class ErrorDialog {
 	/** A one-line description: the message, or the exception type if it has none. */
 	public static String describe(Throwable throwable) {
 		String message = throwable.getMessage();
-		if (message == null || message.isBlank()) {
+		if (message == null || message.trim().isEmpty()) {
 			return throwable.getClass().getSimpleName();
 		}
-		return message.lines().findFirst().orElse(message);
+		return message.split("\\R", 2)[0];
 	}
 
 	private final JFrame mFrame;

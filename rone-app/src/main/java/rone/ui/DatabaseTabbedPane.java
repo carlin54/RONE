@@ -120,7 +120,7 @@ public class DatabaseTabbedPane extends JTabbedPane {
 
 	/** {@code name}, or {@code name (1)}, {@code name (2)}... if a tab already has that name. */
 	public String makeSafeTabName(String name) {
-		String base = name == null || name.isBlank() ? "Table" : name.trim();
+		String base = name == null || name.trim().isEmpty() ? "Table" : name.trim();
 		String uniqueName = base;
 		int i = 1;
 		while (!isUniqueTabName(uniqueName)) {
@@ -425,7 +425,7 @@ public class DatabaseTabbedPane extends JTabbedPane {
 		}
 
 		private void installSorter() {
-			TableRowSorter<TableModel> sorter = new TableRowSorter<>(mTable.getModel()) {
+			TableRowSorter<TableModel> sorter = new TableRowSorter<TableModel>(mTable.getModel()) {
 				@Override
 				public void toggleSortOrder(int column) {
 					// Sorting is done from the header's right-click menu, so that a left

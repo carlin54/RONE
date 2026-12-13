@@ -70,7 +70,7 @@ public final class TableData {
 		String[] fixedHeaders = new String[width];
 		for (int i = 0; i < width; i++) {
 			String header = headers != null && i < headers.length ? headers[i] : null;
-			fixedHeaders[i] = header == null || header.isBlank() ? "Column " + (i + 1) : header.trim();
+			fixedHeaders[i] = header == null || header.trim().isEmpty() ? "Column " + (i + 1) : header.trim();
 		}
 		List<Object[]> fixedRows = new ArrayList<>(rows.size());
 		for (Object[] row : rows) {

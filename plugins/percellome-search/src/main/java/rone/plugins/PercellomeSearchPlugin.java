@@ -1,349 +1,301 @@
+/*
+ * RONE
+ * Copyright (C) [2021] [Carlin. R. Connell]
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 package rone.plugins;
 
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import org.pf4j.Extension;
-import org.pf4j.Plugin;
 import org.pf4j.PluginWrapper;
 
-public class PercellomeSearchPlugin extends Plugin {
+/**
+ * Looks up Affymetrix probe sets and their gene annotations in the Percellome
+ * toxicogenomics database (National Institute of Health Sciences, Japan), using the
+ * PercellomeWeb REST API documented in https://www.nihs.go.jp/tox/file/PercellomeWebAPI.pdf:
+ * <ul>
+ * <li>{@code tools/psid/{species}/{keyword}}: probe sets whose gene name starts with keyword</li>
+ * <li>{@code tools/geneinfo/{species}/{probeSetId}}: gene symbol and GO annotations of a probe set</li>
+ * </ul>
+ *
+ * <p>As of December 2026 the database is offline ("unavailable due to a system update" on
+ * https://www.nihs.go.jp/tox/percellome.html) and its host name no longer resolves. The
+ * plugin reports that clearly instead of hanging.
+ */
+public class PercellomeSearchPlugin extends SearchPlugin {
 
+	@SuppressWarnings("deprecation")
 	public PercellomeSearchPlugin(PluginWrapper wrapper) {
 		super(wrapper);
 	}
 
-	@Extension(ordinal=1)
+	@Extension(ordinal = 1)
 	public static class PercellomeSearchExtension extends SearchExtension {
-		
-		private PercellomeSearch.Species getSpeciesSelection(){
-			Object[] possibilities = PercellomeSearch.Species.values();
-			String[] stringPossibilities = new String[possibilities.length];
-			for(int i = 0; i < possibilities.length; i++) {
-				stringPossibilities[i] = possibilities[i].toString();
-			}
-			
-			Object s = (String)JOptionPane.showInputDialog(
-                    null,
-                    "Species select: ",
-                    "Customized Dialog",
-                    JOptionPane.PLAIN_MESSAGE,
-                    null,
-                    stringPossibilities,
-                    PercellomeSearch.Species.Mouse);
-			
-			return (s != null) ? PercellomeSearch.Species.valueOf(s.toString()) : null;
+
+		/** Asks which species to search. Returns null if the user cancels. */
+		PercellomeSearch.Species askSpecies() {
+			Object answer = JOptionPane.showInputDialog(null, "Species:", "Percellome", JOptionPane.PLAIN_MESSAGE, null,
+					PercellomeSearch.Species.values(), PercellomeSearch.Species.Mouse);
+			return (PercellomeSearch.Species) answer;
 		}
-		
+
+		private JMenuItem item(String text, String name, PercellomeSearch.SearchMode mode) {
+			JMenuItem item = new JMenuItem(text);
+			item.setName(name);
+			item.addActionListener(e -> {
+				Selection selection = getCallback().getSelection();
+				if (selection.isEmpty()) {
+					return;
+				}
+				PercellomeSearch.Species species = askSpecies();
+				if (species == null) {
+					return;
+				}
+				Search search = new PercellomeSearch(mode, species);
+				search.setUniqueSearchRequests(selection.toObjectArray());
+				getCallback().startSearch(search);
+			});
+			return item;
+		}
+
 		@Override
 		public JMenu getMenu() {
-			JMenu menuIndex = new JMenu("Percellome");
-			JMenuItem geneSymbols = new JMenuItem("with Probe (Affy IDs)");
-			geneSymbols.addActionListener(new ActionListener() {
-
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					PercellomeSearch.SearchMode searchMode = PercellomeSearch.SearchMode.WITH_PROBE_IDS;
-					PercellomeSearch.Species species = getSpeciesSelection();
-					if(species != null) {
-						Object[] selectionArray = getCallback().getSelection().toObjectArray();
-						Search search = new PercellomeSearch(searchMode, species);
-						search.setThreadPoolSize(1);
-						search.setSearchSize(1);
-						search.setUniqueSearchRequests(selectionArray);
-			
-						getCallback().startSearch(search);
-					}
-				}
-				
-			});
-			menuIndex.add(geneSymbols);
-			
-			JMenuItem affySymbols = new JMenuItem("with Gene Symbols");
-			affySymbols.addActionListener(new ActionListener() {
-
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					
-					if(getCallback().getSelection().isEmpty())
-						return;
-					
-					PercellomeSearch.SearchMode searchMode = PercellomeSearch.SearchMode.WITH_GENE_SYMBOLS;
-					PercellomeSearch.Species species = getSpeciesSelection();
-					
-					if(species != null) {
-						
-						Object[] selectionArray = getCallback().getSelection().toObjectArray();
-						Search search = new PercellomeSearch(searchMode, species);
-						search.setThreadPoolSize(1);
-						search.setSearchSize(1);
-						search.setUniqueSearchRequests(selectionArray);
-			
-						getCallback().startSearch(search);
-					}
-				}
-				
-			});
-			menuIndex.add(affySymbols);
-			
-			return menuIndex; 
+			JMenu menu = new JMenu("Percellome");
+			menu.setName("plugin:percellome");
+			menu.add(item("with Probe (Affy IDs)", "plugin:percellome:probes", PercellomeSearch.SearchMode.WITH_PROBE_IDS));
+			menu.add(item("with Gene Symbols", "plugin:percellome:genes", PercellomeSearch.SearchMode.WITH_GENE_SYMBOLS));
+			return menu;
 		}
-
 	}
-	
+
 	public static class PercellomeSearch extends Search {
-		
-		public final static String TITLE = new String("Percellome");
-		
-		public static String[] COLUMNS_WITH_PROBE_IDS = new String[]
-		{
+
+		public static final String TITLE = "Percellome";
+		public static final String DEFAULT_BASE_URL = "http://percellome.nihs.go.jp/PDBR/v1.dll/ds/rest/tools";
+
+		public static final String[] COLUMNS_WITH_PROBE_IDS = {
 				"Probe (Affy ID)",
-	            "Gene Symbol",
-	            "Biological Function",
-	            "Cellular Function",
-	            "Molecular Function"   
-		};
-		
-		public static String[] COLUMNS_WITH_GENE_SYMBOLS = new String[]
-		{
 				"Gene Symbol",
-	            "Probe (Affy ID)",
-	            "Found Gene Symbol"
-		};
-		
-		private SearchMode mSearchMode;
-		
-		private Species mSpecies; 
-		
+				"Biological Function",
+				"Cellular Function",
+				"Molecular Function" };
+
+		public static final String[] COLUMNS_WITH_GENE_SYMBOLS = {
+				"Gene Symbol",
+				"Probe (Affy ID)",
+				"Found Gene Symbol" };
+
 		public enum SearchMode {
 			WITH_GENE_SYMBOLS,
 			WITH_PROBE_IDS
 		}
-		
+
 		public enum Species {
 			Mouse,
 			Rat,
-			Human
+			Human;
+
+			String path() {
+				return name().toLowerCase(Locale.ROOT);
+			}
 		}
-		
-		public final static String[] GET_COLUMNS(SearchMode searchMode) {
-			return (searchMode.equals(SearchMode.WITH_PROBE_IDS)) ? COLUMNS_WITH_PROBE_IDS : COLUMNS_WITH_GENE_SYMBOLS;
+
+		public static String[] columnsFor(SearchMode searchMode) {
+			return searchMode == SearchMode.WITH_PROBE_IDS ? COLUMNS_WITH_PROBE_IDS.clone() : COLUMNS_WITH_GENE_SYMBOLS.clone();
 		}
-		
+
+		/** @deprecated use {@link #columnsFor(SearchMode)} */
+		@Deprecated
+		public static String[] GET_COLUMNS(SearchMode searchMode) {
+			return columnsFor(searchMode);
+		}
+
+		private final SearchMode mSearchMode;
+		private final Species mSpecies;
+		private final WebClient mClient;
+		private final String mBaseUrl;
+
 		public PercellomeSearch(SearchMode searchMode, Species species) {
-			super(TITLE, GET_COLUMNS(searchMode));
-			setSearchSize(1);
-			setThreadPoolSize(5);
+			this(searchMode, species, new WebClient().connectTimeout(10_000).readTimeout(30_000), DEFAULT_BASE_URL);
+		}
+
+		public PercellomeSearch(SearchMode searchMode, Species species, WebClient client, String baseUrl) {
+			super(TITLE, columnsFor(searchMode));
 			mSearchMode = searchMode;
 			mSpecies = species;
+			mClient = client;
+			mBaseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+			setSearchSize(1);
+			setThreadPoolSize(4);
 		}
 
-		static final int MAX_REQUEST_ATTEMPTS = 7;
-		
-		static boolean hasResult(String jsonString) {
-			return !jsonString.equals("[null]");
-		}
-		
-		public ArrayList<Object[]> queryWithGeneSymbols(String[] searchData) {
-
-			String urlString = null; 
-			String jsonString = null;
-			JSONObject jsonObj = null;
-			ArrayList<Object[]> searchResults = new ArrayList<Object[]>();
-			String species = this.mSpecies.toString().toLowerCase();
-			int requestAttempts = 0;
-			for(int i = 0; i < searchData.length;) {
-				
-				try {
-					Object[] row = new Object[this.getColumnIdentifers().length];
-				
-					String gene = searchData[i];
-					
-					urlString = "http://percellome.nihs.go.jp/PDBR/v1.dll/ds/rest/tools/psid/" + species + "/" + gene;
-					
-					jsonString = fetchPecellomeURL(urlString);
-					
-					if(hasResult(jsonString)) {
-						
-						jsonString = jsonString.substring(2, jsonString.length()-2);
-						
-						// Probe ID
-						jsonObj = new JSONObject(jsonString);
-						
-						row[0] = gene;
-						
-						row[1] = jsonObj.get("id");
-						
-						row[2] = (String)jsonObj.get("Common");
-						
-						searchResults.add(row);
-					
-					}
-					
-				} catch (JSONException e) {
-					e.printStackTrace();
-					continue;
-				}catch (IOException e) {
-					if(requestAttempts < MAX_REQUEST_ATTEMPTS) {
-						requestAttempts++;
-						continue;
-					}else {
-						e.printStackTrace();
-					}
-				}
-				i++;
-				requestAttempts = 0; 
-				
-			}
-			return searchResults;
-		}
-		
 		public SearchMode getSearchMode() {
-			return this.mSearchMode;
+			return mSearchMode;
 		}
-		
-		public ArrayList<Object[]> queryWithProbeIDs(String[] searchData) {
 
-			String urlString = null; 
-			String jsonString = null;
-			JSONObject jsonObj = null;
-			ArrayList<Object[]> searchResults = new ArrayList<Object[]>();
-			int requestAttempts = 0;
-			for(int i = 0; i < searchData.length;) {
-				
-				try {
-					Object[] row = new Object[this.getColumnIdentifers().length];
-				
-					String probe = searchData[i];
-					urlString = "http://percellome.nihs.go.jp/PDBR/v1.dll/ds/rest/tools/geneinfo/mouse/" + probe;
-					
-					jsonString = fetchPecellomeURL(urlString);
-					
-					if(hasResult(jsonString)) {
-						
-						jsonString = jsonString.substring(2, jsonString.length()-2);
-						
-						jsonObj = new JSONObject(jsonString);
-						
-						// Probe ID
-						row[0] = probe;
-						
-						// Gene Symbol
-						row[1] = jsonObj.get("Common");
-						
-						String description = (String)jsonObj.get("Descruption");
-						String[] found = parseDescription(description);
-						
-						// Biological Function
-						row[2] = found[0];
-						
-						// Cellular Function
-						row[3] = found[1];
-						
-						// Molecular Function
-						row[4] = found[2];
-						
-						searchResults.add(row);
-					
-					}
-					
-				} catch (JSONException e1) {
-					e1.printStackTrace();
-					continue;
-				}catch (IOException e2) {
-					if(requestAttempts < MAX_REQUEST_ATTEMPTS) {
-						requestAttempts++;
-						continue;
-					}else {
-						
-						e2.printStackTrace();
-					}
-				}
-				i++;
-				requestAttempts = 0; 
-				
-			}
-			return searchResults;
+		public Species getSpecies() {
+			return mSpecies;
 		}
-		
-	    public static String fetchPecellomeURL(String urlString) throws IOException {
-	    	StringBuilder stringToBuild = new StringBuilder();
-			URL url = new URL(urlString);
-			HttpURLConnection connection = (HttpURLConnection)url.openConnection();
-		    connection.setConnectTimeout(1000);
-		    connection.setReadTimeout(1000);
-		    connection.connect();
-		    //http://percellome.nihs.go.jp/PDBR/v1.dll/ds/rest/tools/geneinfo/mouse/1422217_a_at
-		    InputStreamReader inputStreamReader = new InputStreamReader(url.openStream());
-		    BufferedReader reader = new BufferedReader(inputStreamReader);
-		    String line;
-		    while ((line = reader.readLine()) != null)
-		    {
-		    	stringToBuild.append(line);
-		    }
-		    reader.close();
-		    String output = stringToBuild.toString();
-		    return output;
-	    }
-	    
-	    public static String[] parseDescription(String description) {
-			String[] find = {"<<<BiologicalProcess>>>.*<<<CellularComponent>>>", 
-	                		 "<<<CellularComponent>>>.*<<<MolecularFunction>>>", 
-	                		 "<<<MolecularFunction>>>.*"};
 
-			String[] found = {"", "", ""};
+		String psidUrl(String gene) {
+			return mBaseUrl + "/psid/" + mSpecies.path() + "/" + WebClient.encode(gene);
+		}
 
-			for (int i = 0; i < find.length; i++) { 
-				Pattern pattern = Pattern.compile(find[i], Pattern.DOTALL | Pattern.MULTILINE);
-				Matcher m = pattern.matcher(description);
-				if (m.find()) {
-					found[i] = m.group(0);
-				} else {
-					found[i] = null;
-				}
-			}
-			
-			if(found[0] != null) found[0] = found[0].replace("\n", "").substring(23, found[0].length()-23);
-			else found[0] = "";
-			
-			if(found[1] != null) found[1] = found[1].replace("\n", "").substring(23, found[1].length()-23);
-			else found[1] = "";
-			
-			if(found[2] != null) found[2] = found[2].replace("\n", "").substring(23);
-			else found[2] = "";
-			
-			return found;
-	    }
-	    
+		String geneInfoUrl(String probe) {
+			return mBaseUrl + "/geneinfo/" + mSpecies.path() + "/" + WebClient.encode(probe);
+		}
+
+		@Override
 		public ArrayList<Object[]> getSearchResults(Object[] searchRequests) {
-			SearchMode searchMode = getSearchMode();
-			
-			String[] searchData = new String[searchRequests.length];
-	        System.arraycopy(searchRequests, 0, searchData, 0, searchRequests.length);
-	        
-			switch(searchMode) {
-			case WITH_GENE_SYMBOLS:
-				return queryWithGeneSymbols(searchData);
-			case WITH_PROBE_IDS:
-				return queryWithProbeIDs(searchData);
+			ArrayList<Object[]> rows = new ArrayList<>();
+			for (Object request : searchRequests) {
+				if (request == null || request.toString().trim().isEmpty()) {
+					continue;
+				}
+				String value = request.toString().trim();
+				try {
+					rows.addAll(mSearchMode == SearchMode.WITH_PROBE_IDS ? searchProbe(value) : searchGene(value));
+				} catch (UnknownHostException e) {
+					throw new IllegalStateException("Percellome cannot be reached (" + e.getMessage()
+							+ "). The database has been offline since 2025 for a system update; see"
+							+ " https://www.nihs.go.jp/tox/percellome.html", e);
+				} catch (IOException | JSONException e) {
+					throw new IllegalStateException("Percellome search for " + value + " failed: " + e.getMessage(), e);
+				}
 			}
-			return null; 
+			return rows;
 		}
-		
+
+		List<Object[]> searchGene(String gene) throws IOException {
+			WebClient.Response response = mClient.get(psidUrl(gene), "application/json");
+			List<Object[]> rows = new ArrayList<>();
+			if (response.isNotFound()) {
+				return rows;
+			}
+			for (JSONObject record : records(response.requireOk())) {
+				rows.add(new Object[] { gene, text(record, "id"), text(record, "Common") });
+			}
+			return rows;
+		}
+
+		List<Object[]> searchProbe(String probe) throws IOException {
+			WebClient.Response response = mClient.get(geneInfoUrl(probe), "application/json");
+			List<Object[]> rows = new ArrayList<>();
+			if (response.isNotFound()) {
+				return rows;
+			}
+			for (JSONObject record : records(response.requireOk())) {
+				String[] go = parseDescription(firstText(record, "Descruption", "Description"));
+				rows.add(new Object[] { probe, text(record, "Common"), go[0], go[1], go[2] });
+			}
+			return rows;
+		}
+
+		/**
+		 * The records in a Percellome answer. The API returns a JSON array; RONE 1.x saw
+		 * {@code [null]} for "nothing found" and records wrapped one level deeper. This accepts
+		 * any nesting of arrays, objects, nulls, and strings that themselves contain JSON.
+		 */
+		static List<JSONObject> records(String body) {
+			List<JSONObject> out = new ArrayList<>();
+			String text = body == null ? "" : body.trim();
+			if (text.isEmpty()) {
+				return out;
+			}
+			if (!(text.startsWith("[") || text.startsWith("{") || text.equals("null"))) {
+				throw new JSONException("Percellome did not answer with JSON: "
+						+ (text.length() > 120 ? text.substring(0, 120) + "..." : text));
+			}
+			collect(new JSONTokener(text).nextValue(), out, 0);
+			return out;
+		}
+
+		private static void collect(Object value, List<JSONObject> out, int depth) {
+			if (depth > 5 || value == null || JSONObject.NULL.equals(value)) {
+				return;
+			}
+			if (value instanceof JSONObject) {
+				out.add((JSONObject) value);
+			} else if (value instanceof JSONArray) {
+				JSONArray array = (JSONArray) value;
+				for (int i = 0; i < array.length(); i++) {
+					collect(array.opt(i), out, depth + 1);
+				}
+			} else if (value instanceof String) {
+				String s = ((String) value).trim();
+				if (s.startsWith("{") || s.startsWith("[")) {
+					collect(new JSONTokener(s).nextValue(), out, depth + 1);
+				}
+			}
+		}
+
+		private static String text(JSONObject record, String key) {
+			return record.has(key) && !record.isNull(key) ? String.valueOf(record.get(key)).trim() : "";
+		}
+
+		private static String firstText(JSONObject record, String... keys) {
+			for (String key : keys) {
+				String value = text(record, key);
+				if (!value.isEmpty()) {
+					return value;
+				}
+			}
+			return "";
+		}
+
+		private static final String BP = "<<<BiologicalProcess>>>";
+		private static final String CC = "<<<CellularComponent>>>";
+		private static final String MF = "<<<MolecularFunction>>>";
+
+		/**
+		 * Splits a Percellome description into GO biological process, cellular component
+		 * and molecular function text. Sections may be missing or in any order; line breaks
+		 * become spaces.
+		 */
+		public static String[] parseDescription(String description) {
+			String text = description == null ? "" : description;
+			return new String[] { section(text, BP), section(text, CC), section(text, MF) };
+		}
+
+		private static String section(String text, String marker) {
+			int start = text.indexOf(marker);
+			if (start < 0) {
+				return "";
+			}
+			start += marker.length();
+			int end = text.length();
+			for (String other : new String[] { BP, CC, MF }) {
+				int at = text.indexOf(other, start);
+				if (at >= 0 && at < end) {
+					end = at;
+				}
+			}
+			return text.substring(start, end).replaceAll("\\s*[\\r\\n]+\\s*", " ").trim();
+		}
 	}
-	
 }

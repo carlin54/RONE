@@ -21,13 +21,19 @@
 
   <modules>
     <module>rone-plugin-api</module>
+    <module>plugins/reactome-search</module>
+    <module>plugins/targetmine-search</module>
+    <module>plugins/percellome-search</module>
     <module>rone-app</module>
   </modules>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <maven.compiler.release>17</maven.compiler.release>
+    <!-- RONE runs on Java 8, the runtime bundled with Garuda 1.4. Tests use Java 17 features
+         and run on JDK 17+. -->
+    <maven.compiler.release>8</maven.compiler.release>
+    <maven.compiler.testRelease>17</maven.compiler.testRelease>
 
     <!-- Runtime dependencies -->
     <garuda.sdk.version>2.0</garuda.sdk.version>
@@ -87,6 +93,8 @@
         <groupId>org.hsqldb</groupId>
         <artifactId>hsqldb</artifactId>
         <version>${hsqldb.version}</version>
+        <!-- the default hsqldb jar needs Java 11; this build runs on Java 8 -->
+        <classifier>jdk8</classifier>
       </dependency>
       <dependency>
         <groupId>commons-io</groupId>

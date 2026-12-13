@@ -137,7 +137,7 @@ public class GarudaHandler implements AutoCloseable {
 		if (file == null || !file.isFile()) {
 			throw new IllegalArgumentException("File does not exist: " + file);
 		}
-		if (fileFormat == null || fileFormat.isBlank()) {
+		if (fileFormat == null || fileFormat.trim().isEmpty()) {
 			throw new IllegalArgumentException("File format is required");
 		}
 		mGarudaBackend.getCompatibleGadgetList(file, fileFormat);

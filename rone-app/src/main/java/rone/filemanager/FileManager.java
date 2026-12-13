@@ -109,8 +109,8 @@ public final class FileManager {
 						continue;
 					}
 				}
-				if (!line.isBlank()) {
-					rows.add(new Object[] { line.strip() });
+				if (!line.trim().isEmpty()) {
+					rows.add(new Object[] { line.trim() });
 				}
 			}
 		}

@@ -54,14 +54,58 @@ public final class ImportSettings {
 	public static final String SKIP_HEADER = "skip_header";
 
 	/** The settings for one sending gadget. */
-	public record Setting(String key, List<String> columnHeaders, char separator, boolean skipHeader) {
-		public Setting {
-			Objects.requireNonNull(key, "key");
-			columnHeaders = List.copyOf(columnHeaders);
+	public static final class Setting {
+		private final String mKey;
+		private final List<String> mColumnHeaders;
+		private final char mSeparator;
+		private final boolean mSkipHeader;
+
+		public Setting(String key, List<String> columnHeaders, char separator, boolean skipHeader) {
+			this.mKey = Objects.requireNonNull(key, "key");
+			this.mColumnHeaders = Collections.unmodifiableList(new ArrayList<>(columnHeaders));
+			this.mSeparator = separator;
+			this.mSkipHeader = skipHeader;
+		}
+
+		public String key() {
+			return mKey;
+		}
+
+		public List<String> columnHeaders() {
+			return mColumnHeaders;
+		}
+
+		public char separator() {
+			return mSeparator;
+		}
+
+		public boolean skipHeader() {
+			return mSkipHeader;
 		}
 
 		public String[] columnHeadersArray() {
-			return columnHeaders.toArray(new String[0]);
+			return mColumnHeaders.toArray(new String[0]);
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			if (!(o instanceof Setting)) {
+				return false;
+			}
+			Setting other = (Setting) o;
+			return mKey.equals(other.mKey) && mColumnHeaders.equals(other.mColumnHeaders)
+					&& mSeparator == other.mSeparator && mSkipHeader == other.mSkipHeader;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(mKey, mColumnHeaders, mSeparator, mSkipHeader);
+		}
+
+		@Override
+		public String toString() {
+			return "Setting[key=" + mKey + ", columnHeaders=" + mColumnHeaders + ", separator=" + mSeparator
+					+ ", skipHeader=" + mSkipHeader + "]";
 		}
 	}
 

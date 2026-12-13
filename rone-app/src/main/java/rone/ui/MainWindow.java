@@ -453,7 +453,7 @@ public final class MainWindow implements GarudaHandler.Listener {
 			return;
 		}
 		String newTableName = JOptionPane.showInputDialog(mMainWindowJFrame, "New table name:");
-		if (newTableName == null || newTableName.isBlank()) {
+		if (newTableName == null || newTableName.trim().isEmpty()) {
 			return;
 		}
 		exportSelectionToTable(newTableName.trim());
@@ -538,7 +538,7 @@ public final class MainWindow implements GarudaHandler.Listener {
 		mTempDir = dir;
 		List<String> lines = new ArrayList<>();
 		for (Object cell : mDatabaseTabbedPane.getSelection().toObjectArray()) {
-			if (cell != null && !cell.toString().isBlank()) {
+			if (cell != null && !cell.toString().trim().isEmpty()) {
 				lines.add(cell.toString());
 			}
 		}

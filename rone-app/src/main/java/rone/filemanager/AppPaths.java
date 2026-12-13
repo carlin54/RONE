@@ -51,7 +51,7 @@ public final class AppPaths {
 	/** Paths for the current process, from {@code rone.home} or the working directory. */
 	public static AppPaths current() {
 		String home = System.getProperty(HOME_PROPERTY);
-		if (home == null || home.isBlank()) {
+		if (home == null || home.trim().isEmpty()) {
 			home = System.getProperty("user.dir");
 		}
 		return new AppPaths(Paths.get(home));

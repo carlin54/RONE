@@ -44,21 +44,76 @@ import rone.filemanager.TableData;
 public final class IncomingDataImporter {
 
 	/** A file sent by another gadget. */
-	public record Request(File file, String senderId, String senderName, String fileName, String fileFormat) {
-		public Request {
-			Objects.requireNonNull(file, "file");
+	public static final class Request {
+		private final File mFile;
+		private final String mSenderId;
+		private final String mSenderName;
+		private final String mFileName;
+		private final String mFileFormat;
+
+		public Request(File file, String senderId, String senderName, String fileName, String fileFormat) {
+			this.mFile = Objects.requireNonNull(file, "file");
+			this.mSenderId = senderId;
+			this.mSenderName = senderName;
+			this.mFileName = fileName;
+			this.mFileFormat = fileFormat;
+		}
+
+		public File file() {
+			return mFile;
+		}
+
+		public String senderId() {
+			return mSenderId;
+		}
+
+		public String senderName() {
+			return mSenderName;
+		}
+
+		public String fileName() {
+			return mFileName;
+		}
+
+		public String fileFormat() {
+			return mFileFormat;
 		}
 
 		/** The tab name: {@code "<sender name> (<format>)"}. */
 		public String tableName() {
-			String sender = senderName == null || senderName.isBlank() ? "Garuda" : senderName;
-			String format = fileFormat == null || fileFormat.isBlank() ? extension(file.getName()) : fileFormat;
+			String sender = isBlank(mSenderName) ? "Garuda" : mSenderName;
+			String format = isBlank(mFileFormat) ? extension(mFile.getName()) : mFileFormat;
 			return format.isEmpty() ? sender : sender + " (" + format + ")";
+		}
+
+		@Override
+		public String toString() {
+			return "Request[file=" + mFile + ", sender=" + mSenderName + " (" + mSenderId + "), fileName=" + mFileName
+					+ ", format=" + mFileFormat + "]";
 		}
 	}
 
 	/** The table to show. */
-	public record Result(String tableName, TableData data) {
+	public static final class Result {
+		private final String mTableName;
+		private final TableData mData;
+
+		public Result(String tableName, TableData data) {
+			this.mTableName = tableName;
+			this.mData = data;
+		}
+
+		public String tableName() {
+			return mTableName;
+		}
+
+		public TableData data() {
+			return mData;
+		}
+	}
+
+	static boolean isBlank(String value) {
+		return value == null || value.trim().isEmpty();
 	}
 
 	private final ImportSettings mSettings;
@@ -74,7 +129,7 @@ public final class IncomingDataImporter {
 
 	/** True if the user should be asked before importing (no settings for this sender). */
 	public boolean needsConfirmation(Request request) {
-		return settingsFor(request).isEmpty();
+		return !settingsFor(request).isPresent();
 	}
 
 	public Result importData(Request request) throws IOException {
@@ -109,7 +164,7 @@ public final class IncomingDataImporter {
 
 	private static String firstNonBlank(String... values) {
 		for (String value : values) {
-			if (value != null && !value.isBlank()) {
+			if (!isBlank(value)) {
 				return value;
 			}
 		}
