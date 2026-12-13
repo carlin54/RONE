@@ -9,6 +9,8 @@
 #                           (uses $JAVA8_HOME/bin/java if set, to check on Java 8)
 #   ./build.sh screenshots  regenerate doc/images/manual/*.png for the README
 #   ./build.sh run          start RONE from the built gadget folder
+#   ./build.sh livecheck    run every plugin search against the live services
+#                           (needs internet; uses $JAVA8_HOME/bin/java if set)
 #
 # On Linux without a display the UI tests run under xvfb-run when it is installed,
 # and are skipped (not failed) when it is not.
@@ -57,7 +59,16 @@ case "${1:-all}" in
   run)
     (cd "$GADGET" && java -jar RONE-*.jar)
     ;;
+  livecheck)
+    [[ -d "$GADGET" ]] || "${MVN[@]}" package -DskipTests
+    rm -rf target/livecheck && mkdir -p target/livecheck
+    cp=$(ls "$GADGET"/RONE-*.jar "$GADGET"/plugins/*.jar | tr '\n' ':')
+    javac --release 8 -nowarn -d target/livecheck -cp "$cp" tools/livecheck/rone/plugins/LiveCheck.java
+    (cd target/livecheck && jar cf ../livecheck.jar .)
+    java="${JAVA8_HOME:+$JAVA8_HOME/bin/}java"
+    "$java" -cp "${cp}target/livecheck.jar" rone.plugins.LiveCheck
+    ;;
   *)
-    sed -n '2,15p' "$0"; exit 2
+    sed -n '2,17p' "$0"; exit 2
     ;;
 esac
