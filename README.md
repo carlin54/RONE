@@ -456,12 +456,12 @@ The project layout, test suites and how to add a plugin are described in
 <summary>What the tests cover, and what still needs checking by hand</summary>
 
 - **Tested automatically (on every build):**
-  - 349 unit and UI tests. The UI tests click through the real windows.
+  - 460 unit and UI tests. The UI tests click through the real windows.
   - GarudaSDK 2.0 messaging, against a stand-in Garuda core that speaks the SDK's protocol.
-  - Reactome and TargetMine parsing, against complete real responses.
+  - Every plugin against a local stub server, and its parser against complete real responses recorded from the live service.
   - Each compiled class targets Java 8.
-- **Checked by hand against the live services (2026-12-13):**
-  - Reactome (release 98) and TargetMine (release 26r3) searches.
+- **Checked against the live services (2026-12-13), from a Windows PC on Java 8u172:**
+  - `./build.sh livecheck`: all 40 searches pass, running the plugins' own code. That is Reactome, TargetMine, 7 InterMine entries (pathways and GO), and Ensembl, UniProt, g:Profiler (enrichment and conversion), STRING (partners and enrichment) and NCBI (Gene and GEO) for human, mouse and rat.
   - Garuda 1.4's gadget folder layout.
   - The self-test on a real Java 8 runtime.
 - **Acceptance test:** [doc/UAT.md](doc/UAT.md) is a step-by-step check, starting from installing the zip in Garuda.

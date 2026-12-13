@@ -14,7 +14,7 @@ the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 - **One-command build.** `build.sh` / `build.cmd`, with a Maven wrapper, produce the installable gadget zip.
 - **Plugin service addresses can be overridden** with `-Drone.<plugin>.url` (for example `-Drone.reactome.url`).
 - **The "data received" question names the sender** and says how to skip it next time.
-- 349 automated tests, including UI tests that drive the real windows and Garuda tests against a stand-in core.
+- 460 automated tests, including UI tests that drive the real windows and Garuda tests against a stand-in core.
 - A full manual in the README with generated screenshots, ecosystem examples, and a survey of other data sources.
 
 ### Changed
