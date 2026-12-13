@@ -74,7 +74,7 @@ public abstract class Search {
 	public void setUniqueSearchRequests(Object[] selection) {
 		mSelectionRequests = Arrays.stream(selection)
 				.filter(Objects::nonNull)
-				.filter(o -> !o.toString().isBlank())
+				.filter(o -> !o.toString().trim().isEmpty())
 				.distinct()
 				.toArray(Object[]::new);
 	}
