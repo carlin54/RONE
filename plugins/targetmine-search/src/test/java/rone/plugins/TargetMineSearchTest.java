@@ -137,7 +137,33 @@ class TargetMineSearchTest {
 
 	@Test
 	void menu() {
-		assertThat(new TargetMineSearchPlugin.TargetMineSearchExtension().getMenu().getText()).isEqualTo("TargetMine");
+		javax.swing.JMenu menu = new TargetMineSearchPlugin.TargetMineSearchExtension().getMenu();
+		assertThat(menu.getText()).isEqualTo("TargetMine");
+		assertThat(menu.getItemCount()).isEqualTo(2);
+		assertThat(menu.getItem(0).getName()).isEqualTo("plugin:targetmine:human");
+		assertThat(menu.getItem(0).getText()).isEqualTo("with Human Gene Symbols");
+		assertThat(menu.getItem(1).getName()).isEqualTo("plugin:targetmine:genes");
+		assertThat(menu.getItem(1).getText()).isEqualTo("with Gene Symbols (all organisms)");
+	}
+
+	@Test
+	void allOrganismsByDefault() {
+		assertThat(new TargetMineSearch().getOrganism()).isNull();
+		assertThat(TargetMineSearch.queryXml("TP53")).doesNotContain("extraValue");
+		assertThat(new TargetMineSearch().organism("  ").getOrganism()).isNull();
+	}
+
+	@Test
+	void humanOnlySendsTheShortOrganismName() {
+		assertThat(TargetMineSearch.queryXml("TP53", TargetMineSearch.HUMAN))
+				.contains("<constraint path=\"Gene\" op=\"LOOKUP\" value=\"TP53\" extraValue=\"H. sapiens\"/>");
+		search().organism(TargetMineSearch.HUMAN).getSearchResults(new Object[] { "TP53" });
+		assertThat(queries).singleElement().asString().contains("extraValue=\"H. sapiens\"");
+	}
+
+	@Test
+	void organismIsEscaped() {
+		assertThat(TargetMineSearch.queryXml("X", "a\"b")).contains("extraValue=\"a&quot;b\"");
 	}
 
 	@Test

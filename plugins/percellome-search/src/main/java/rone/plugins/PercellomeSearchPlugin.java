@@ -97,6 +97,8 @@ public class PercellomeSearchPlugin extends SearchPlugin {
 
 		public static final String TITLE = "Percellome";
 		public static final String DEFAULT_BASE_URL = "http://percellome.nihs.go.jp/PDBR/v1.dll/ds/rest/tools";
+		/** System property that replaces {@link #DEFAULT_BASE_URL}, e.g. if Percellome comes back at a new address. */
+		public static final String URL_PROPERTY = "rone.percellome.url";
 
 		public static final String[] COLUMNS_WITH_PROBE_IDS = {
 				"Probe (Affy ID)",
@@ -141,7 +143,7 @@ public class PercellomeSearchPlugin extends SearchPlugin {
 		private final String mBaseUrl;
 
 		public PercellomeSearch(SearchMode searchMode, Species species) {
-			this(searchMode, species, new WebClient().connectTimeout(10_000).readTimeout(30_000), DEFAULT_BASE_URL);
+			this(searchMode, species, new WebClient().connectTimeout(10_000).readTimeout(30_000), System.getProperty(URL_PROPERTY, DEFAULT_BASE_URL));
 		}
 
 		public PercellomeSearch(SearchMode searchMode, Species species, WebClient client, String baseUrl) {

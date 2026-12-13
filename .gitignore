@@ -4,6 +4,7 @@ target/
 
 # Runtime files written next to the jar
 derby.log
+rone-db*
 temp/
 hs_err_pid*.log
 

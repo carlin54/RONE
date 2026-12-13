@@ -53,19 +53,26 @@ public class TargetMineSearchPlugin extends SearchPlugin {
 		public JMenu getMenu() {
 			JMenu menu = new JMenu("TargetMine");
 			menu.setName("plugin:targetmine");
-			JMenuItem geneSearch = new JMenuItem("with Gene Symbols");
-			geneSearch.setName("plugin:targetmine:genes");
-			geneSearch.addActionListener(e -> {
+			// TargetMine's LOOKUP matches a symbol in every organism it holds (human, mouse,
+			// rat), so TP53 also returns rat Tp53. The first item keeps human genes only.
+			menu.add(item("with Human Gene Symbols", "plugin:targetmine:human", TargetMineSearch.HUMAN));
+			menu.add(item("with Gene Symbols (all organisms)", "plugin:targetmine:genes", null));
+			return menu;
+		}
+
+		private JMenuItem item(String text, String name, String organism) {
+			JMenuItem item = new JMenuItem(text);
+			item.setName(name);
+			item.addActionListener(e -> {
 				Selection selection = getCallback().getSelection();
 				if (selection.isEmpty()) {
 					return;
 				}
-				Search search = new TargetMineSearch();
+				Search search = new TargetMineSearch().organism(organism);
 				search.setUniqueSearchRequests(selection.toObjectArray());
 				getCallback().startSearch(search);
 			});
-			menu.add(geneSearch);
-			return menu;
+			return item;
 		}
 	}
 
@@ -73,6 +80,8 @@ public class TargetMineSearchPlugin extends SearchPlugin {
 
 		public static final String TITLE = "TargetMine";
 		public static final String DEFAULT_SERVICE_ROOT = "https://targetmine.mizuguchilab.org/targetmine/service";
+		/** System property that replaces {@link #DEFAULT_SERVICE_ROOT}, for a mirror or a local copy. */
+		public static final String URL_PROPERTY = "rone.targetmine.url";
 
 		/** The query's view, in column order. */
 		static final String[] VIEW = {
@@ -95,11 +104,18 @@ public class TargetMineSearchPlugin extends SearchPlugin {
 				"Gene Pathways Label 1",
 				"Gene Pathways Label 2" };
 
+		/**
+		 * The LOOKUP organism for human genes. TargetMine wants the short name: checked live on
+		 * 2026-12-13, "H. sapiens" gave 189 human rows for TP53 while "Homo sapiens" gave none.
+		 */
+		public static final String HUMAN = "H. sapiens";
+
 		private final WebClient mClient;
 		private final String mServiceRoot;
+		private String mOrganism;
 
 		public TargetMineSearch() {
-			this(new WebClient(), DEFAULT_SERVICE_ROOT);
+			this(new WebClient(), System.getProperty(URL_PROPERTY, DEFAULT_SERVICE_ROOT));
 		}
 
 		public TargetMineSearch(WebClient client, String serviceRoot) {
@@ -110,16 +126,36 @@ public class TargetMineSearchPlugin extends SearchPlugin {
 			setThreadPoolSize(4);
 		}
 
-		/** The PathQuery XML for one gene: a LOOKUP on Gene, which matches symbols and identifiers. */
+		/** Limits the LOOKUP to one organism, such as {@link #HUMAN}; {@code null} means every organism. */
+		public TargetMineSearch organism(String organism) {
+			mOrganism = organism == null || organism.trim().isEmpty() ? null : organism.trim();
+			return this;
+		}
+
+		public String getOrganism() {
+			return mOrganism;
+		}
+
+		/** The PathQuery XML for one gene in every organism. */
 		static String queryXml(String gene) {
+			return queryXml(gene, null);
+		}
+
+		/** The PathQuery XML for one gene: a LOOKUP on Gene, which matches symbols and identifiers. */
+		static String queryXml(String gene, String organism) {
 			return "<query model=\"genomic\" view=\"" + String.join(" ", VIEW) + "\""
 					+ " sortOrder=\"Gene.primaryIdentifier ASC\">"
-					+ "<constraint path=\"Gene\" op=\"LOOKUP\" value=\"" + xmlEscape(gene) + "\"/>"
-					+ "</query>";
+					+ "<constraint path=\"Gene\" op=\"LOOKUP\" value=\"" + xmlEscape(gene) + "\""
+					+ (organism == null ? "" : " extraValue=\"" + xmlEscape(organism) + "\"")
+					+ "/></query>";
 		}
 
 		static String url(String serviceRoot, String gene) {
-			return serviceRoot + "/query/results?format=json&query=" + WebClient.encode(queryXml(gene));
+			return url(serviceRoot, gene, null);
+		}
+
+		static String url(String serviceRoot, String gene, String organism) {
+			return serviceRoot + "/query/results?format=json&query=" + WebClient.encode(queryXml(gene, organism));
 		}
 
 		static String xmlEscape(String text) {
@@ -135,7 +171,7 @@ public class TargetMineSearchPlugin extends SearchPlugin {
 				}
 				String gene = request.toString().trim();
 				try {
-					WebClient.Response response = mClient.get(url(mServiceRoot, gene), "application/json");
+					WebClient.Response response = mClient.get(url(mServiceRoot, gene, mOrganism), "application/json");
 					rows.addAll(parse(response.requireOk()));
 				} catch (IOException | JSONException e) {
 					throw new IllegalStateException("TargetMine search for " + gene + " failed: " + e.getMessage(), e);

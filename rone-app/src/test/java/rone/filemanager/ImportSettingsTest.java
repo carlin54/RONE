@@ -147,7 +147,8 @@ class ImportSettingsTest {
 
 	@Test
 	void theShippedConfigFileParses() throws Exception {
-		Path shipped = Path.of("..", "gadget", "config.txt");
+		Path shipped = Path.of("..", "rone-gadget", "src", "gadget", "config.txt");
+		assertThat(shipped).exists();
 		ImportSettings s = ImportSettings.load(shipped);
 		ImportSettings.Setting gm = s.find("GeneMapper").orElseThrow();
 		assertThat(gm.skipHeader()).isTrue();

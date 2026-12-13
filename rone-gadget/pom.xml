@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>rone</groupId>
+    <artifactId>rone-parent</artifactId>
+    <version>2.0.0</version>
+  </parent>
+
+  <artifactId>rone-gadget</artifactId>
+  <packaging>pom</packaging>
+  <name>RONE Garuda gadget package</name>
+  <description>
+    Assembles the installable Garuda gadget: RONE.jar, the plugins folder, config.txt,
+    gadget_config.xml, the icon and the dashboard snapshots. Output:
+    target/RONE-gadget-VERSION.zip and the same files unpacked in target/gadget/.
+  </description>
+
+  <!-- Depend on everything that goes in the zip, so the reactor builds it first. -->
+  <dependencies>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>rone-app</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>reactome-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>targetmine-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>rone</groupId>
+      <artifactId>percellome-search</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>gadget-zip</id>
+            <phase>package</phase>
+            <goals><goal>single</goal></goals>
+            <configuration>
+              <finalName>RONE-gadget-${project.version}</finalName>
+              <appendAssemblyId>false</appendAssemblyId>
+              <descriptors><descriptor>src/assembly/gadget.xml</descriptor></descriptors>
+            </configuration>
+          </execution>
+          <execution>
+            <id>gadget-dir</id>
+            <phase>package</phase>
+            <goals><goal>single</goal></goals>
+            <configuration>
+              <finalName>gadget</finalName>
+              <appendAssemblyId>false</appendAssemblyId>
+              <attach>false</attach>
+              <descriptors><descriptor>src/assembly/gadget-dir.xml</descriptor></descriptors>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

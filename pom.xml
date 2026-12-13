@@ -25,6 +25,7 @@
     <module>plugins/targetmine-search</module>
     <module>plugins/percellome-search</module>
     <module>rone-app</module>
+    <module>rone-gadget</module>
   </modules>
 
   <properties>

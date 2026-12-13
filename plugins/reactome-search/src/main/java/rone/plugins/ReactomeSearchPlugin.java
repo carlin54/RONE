@@ -68,6 +68,8 @@ public class ReactomeSearchPlugin extends SearchPlugin {
 
 		public static final String TITLE = "Reactome";
 		public static final String DEFAULT_BASE_URL = "https://reactome.org/AnalysisService";
+		/** System property that replaces {@link #DEFAULT_BASE_URL}, for a mirror or a local copy. */
+		public static final String URL_PROPERTY = "rone.reactome.url";
 		public static final int PAGE_SIZE = 500;
 		/** Stop paging after this many pages per gene, as a safety net. */
 		static final int MAX_PAGES = 50;
@@ -88,7 +90,7 @@ public class ReactomeSearchPlugin extends SearchPlugin {
 		private int mPageSize = PAGE_SIZE;
 
 		public ReactomeSearch() {
-			this(new WebClient(), DEFAULT_BASE_URL);
+			this(new WebClient(), System.getProperty(URL_PROPERTY, DEFAULT_BASE_URL));
 		}
 
 		public ReactomeSearch(WebClient client, String baseUrl) {

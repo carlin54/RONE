@@ -1,523 +1,353 @@
-<h1  style="text-align:center" width=0%; style="font-size:40px;">RONE<img src="https://raw.githubusercontent.com/carlin54/RONE/master/icons/rone_icon.png" align="Right"></h1>
-<h4>What is RONE?</h4>
-RONE is a tool designed for <a href="http://www.garuda-alliance.org/">Garuda Platform</a> to organise data from several sources. This application was implemented in Java, using JSwing, GarduaSDK, IntermineFramework, Derby, and PF4J. <br>This application supports run-time plugins for searching databases. 
-<br>
-<br>
-A demonstration video can be seen <a href="https://www.youtube.com/watch?v=3xwriU14dnk">here</a>. 
+<h1>RONE <img src="rone-gadget/src/gadget/icons/roneicon-128.png" align="right" width="64" alt="RONE icon"></h1>
 
-<h4>How to install RONE?</h4>
-<ol>
-<li>Download the latest package <a href="https://raw.githubusercontent.com/carlin54/RONE/master/package/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip">here</a> (1.2.2).<br></li> 
-<li>Open the Garuda Platform, load Gadget Installer <img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/30.png" border="1px solid red" width = "32px" height="32px"/>.</li>
-<li>Load the package to the using the Gadget Installer <img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/31.png" border="1px solid red" width = "32px" height="32px"/>.</li>
-</ol>
-<i>Make sure you have the latest Java Runtime Enviroment.</i>
-<h4>Licence</h4>
-This project is covered under the  <a href="https://raw.githubusercontent.com/carlin54/RONE/master/LICENCE">GNU LGPL v3 Licence</a>.
-<h4>Changelog</h4>
-<ul>
-<li>Generated documentation</li>
-<li>Fixed the join table issues</li>
-<li>Added UUID use for setting import settings</li>
-</ul>
-Tuesday, 13. April 2021 12:59PM 
-<h2>Tables</h2>
-<details>
-<summary>
-How to import data from a file? 
-</summary>
-<div style="margin-left: 5%">
-<br>
-RONE accepts two types of file formats, comma-separated value and tab-delimited text.<br>
-<ol>
-<li>
-To import import a file, select <b>File</b> > <b>Import</b> > <b> from File</b> <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/1.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-Navigate to the file that you are interested in importing. <b>Select</b> the file and then click <b>Open</b>. <br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/2.png" border="1px solid red"/><br>
-</li>
-<li>
-<b> Select</b> the format for the file that you are trying to load. <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/3.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-Once the file format has been selected, press <b> OK</b>. <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/4.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-Your data will be loaded from the file and presented to you in a new tab.  <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/5.png" border="1px solid red"/><br>
-<br>
-</li>
-</ol>
-</div>
-</details>
-<details>
-<summary>
-How to import data from a Garuda Gadget?
-</summary>
-<div style="margin-left: 5%">
-<br>
-Formats that RONE accepts as inputs 
-<table style="width:100%">
-<tr>
-<th>File Type</th>
-<th>File Format</th>
-</tr>
-<tr>
-<td>Genelist</td>
-<td>TXT</td>
-</tr>
-<tr>
-<td>Genelist</td>
-<td>CSV</td>
-</tr>
-<tr>
-<td>Ensemble</td>
-<td>TXT</td>
-</tr>
-<tr>
-<td>Ensemble</td>
-<td>CSV</td>
-</tr>
-</table>
-<br>
-<ol>
-<li>To import data into RONE from a Garuda Gadget.<br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/32.png" border="1px solid red"/>
-</li>
-<ol>
-<li>It will try import the data based on configurable import settings.<br><br>
-</li>
-<li>If they havn't been set, it will try to import the data automatically based on the extension of the file given.<br><br>
-</li>
-</ol>
-<li>You will be able the imported data in the new table.<br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/33.png" border="1px solid red"/>
-</li>
-</ol>
-</div>
-</details>
-<details>
-<summary>
-How to add/remove/edit import settings for other Garuda Gadgets?
-</summary>
-<div style="margin-left: 5%">
+RONE is a gadget for the [Garuda platform](http://www.garuda-alliance.org/) that brings data
+from several sources together in one place. You can:
 
-<ol>
-<li>
-In your file explorer, navigate to the folder where Garuda Platform is located.<br>
-<br>
-<br>
-</li>
+- load tables from files, or have other Garuda gadgets send them in;
+- sort, select and copy parts of tables;
+- search **Reactome** and **TargetMine** for the genes you select;
+- join any two tables on matching columns (seven kinds of SQL join);
+- send a selection on to other gadgets, such as Enrichr, PANTHER or the Reactome Pathways Browser.
 
-<li>
-Locate and open the folder/file "11136dd6-baa0-49c0-9c1e-d2bec673eec6/config.txt".<br><br>
-You should see the following:<br>
+It is written in Java (Swing) and uses GarudaSDK 2.0, an embedded HSQLDB database and PF4J
+plugins. It runs on Java 8 or newer, which includes the Java 8 runtime that the Garuda 1.4
+Community Pack installs.
 
-    Garuda.GeneMapper.seperator=,
-    Garuda.Reactome\ gadget.seperator=,
-    Garuda.GeneMapper.column_headers=Gene, NM, TF, Region, Strand, MA Score, PSSM Score, ID, Motif, Similarity, Pareto
-    Garuda.Reactome\ gadget.column_headers=Name, Species, Disease Association, Inferred Association, Pathways
-    Garuda.Reactome\ gadget.skip_header=true
-    Garuda.GeneMapper.skip_header=true
-    
-<br>
-<br>
-</li>
-<li>
-To add an import setting for a gadget, you will need to add three lines into the configuration file. You can use its UUID (preferable), or you can use the gadget's name to reference the settings for your gadget. In the above case, the gadgets name was used "Reactome gadget". In the following case it will be "MyExampleGadget". 
-<ol>
-<li>
-Firstly, the "column_headers" refer to the column names of the data provided by the gadget. <br>
+A demonstration video of version 1 is [on YouTube](https://www.youtube.com/watch?v=3xwriU14dnk).
 
-    Garuda.MyExampleGadget.column_headers=Example Header 1, Example Header 2, Example Header...
+![RONE showing Reactome results for EGFR](doc/images/manual/07-reactome-results.png)
 
-<br>
-<br>
-</li>
-<li>
-Secondly, the "seperator" refer the character used to seperate cells. For a CSV-file, that would be ",".<br>
+## Contents
 
-    Garuda.MyExampleGadget.seperator=,
-    
-<br>
-<br>
-</li>
-<li>
-Finally, the "skip_header" refer tell RONE weather or not the first row of data being imported should be discarded. This is useful if the column headers are contained in the first-row of the incoming data. This value can <b>ONLY</b> be either "true" or "false". <br>
+1. [Install](#install)
+2. [Quick start](#quick-start)
+3. [Manual](#manual)
+   - [Import a file](#import-a-file)
+   - [Sort a table](#sort-a-table)
+   - [Select cells and copy them to a new table](#select-cells-and-copy-them-to-a-new-table)
+   - [Export to a file](#export-to-a-file)
+   - [Search Reactome and TargetMine](#search-reactome-and-targetmine)
+   - [Join two tables](#join-two-tables)
+   - [Receive data from another gadget](#receive-data-from-another-gadget)
+   - [Import settings for other gadgets (config.txt)](#import-settings-for-other-gadgets-configtxt)
+   - [Send data to another gadget](#send-data-to-another-gadget)
+4. [RONE in the Garuda ecosystem: worked examples](#rone-in-the-garuda-ecosystem-worked-examples)
+5. [Other data sources](#other-data-sources)
+6. [Troubleshooting](#troubleshooting)
+7. [Building from source](#building-from-source)
+8. [What is and isn't verified](#what-is-and-isnt-verified)
+9. [Licence](#licence)
 
-    Garuda.MyExampleGadget.skip_header=true
-    
-<br>
-<br>
-</li>
-</ol>
-</li>
-</div>
-</details>
-<details>
-<summary>
-How to export data to a file?<br>
-</summary>
-<div style="margin-left: 5%">
-<br>
-RONE only supports exporting data to a comma-separated value file.<br>
-<ol>
-<li>
-To export data from a table to a file. <b> Select</b> the cells that you would like to export. If no cells are selected, the <i>whole table</i> will be used at the selection.  <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/6.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-Select <b> File</b> > <b> Export</b> > <b> to File</b> <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/7.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-<ol>
-<li>
-Navigate to the directory where you would like to store the table/selection.
-</li>
-<li>
-Insert the name for the new file that will be generated. 
-</li>
-<li>
-Click <b> Save</b>. 
-</li>
-</ol>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/12.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-</ol>
-</div>
-</details>
-<details>
-<summary>
-How to export data to a Garuda Gadget?
-</summary>
-<div style="margin-left: 5%">
-<br>
-<ol>
-<li>
-To export data from a table to a gadget. <b> Select</b> the cells that you would like to export. If no cells are selected, the <i>whole table</i> will be as the selection. <br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/6.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-Navigate to <b>File</b> > <b>Export</b> > <b>to Garuda</b> > <b>(export Setting)</b>. Select the export option with the desired file type, and file format.<br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/35.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-To export data from a table to a gadget. <b> Select</b> the cells that you would like to export. If no cells are selected, the <i>whole table</i> will be as the selection. <br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/34.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-</ol>
-</div>
-</details>
-<details>
-<summary>
-How to export data to a new table?<br>
-</summary>
-<div style="margin-left: 5%">
-<br>
-<ol>
-<li>
-To export data from a table to a file. <b> Select</b> the cells that you would like to export. If no cells are selected, the <i>whole table</i> will be as the selection. 					<br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/6.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-To import import a file, select <b> File</b> > <b> Export</b> > <b> to File</b> <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/15.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-<ol>
-<li>
-Enter the name for the new table.<br>
-</li>
-<li>
-Press <b> OK</b>. <br>
-</li>
-</ol>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/13.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li> 
-The selected data will be presented in the new tab. <br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/14.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-</ol>
-</div>
-</details>
+## Install
 
-<h2>Table Operations</h2>
-<details>
-<summary>
-How to sort a table?<br>
-</summary>
-<div style="margin-left: 5%">
-<br>
-Tables can be sorted by their columns in ascending and descending order. Further, order by operations can be employed as well; sorting by column <i>A</i>, then by column <i>B</i>. 
-<br>
-<ol>
-<li>
-<b> Right-click</b> the column header for the column that you would like to sort. <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/8.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<ol>
-<li>
-<b>Left-click</b> the name of the <b> Sort by <i>column header</i></b> from the pop-up menu that appears. By default, the column will sort in ascending order. <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/9.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-If you would like to sort the column in descending order. Then <b>Right-click</b> the column header from step 1. Next, <b>Left-click</b> the name of the column header from the pop-up menu that appears. You will notice next to the column header, either (↑) or (↓) denotes if the column is currently sorted in ascending or descending order.  <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/10.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-</ol>
-<li>
-After sorting by column <i>A</i>, you can sort column <i>B</i>, then <i>C</i>, <i>D</i>, and so on. This is accomplished by <b> Right-clicking</b> the column you next want to sort by. Then <b> Left-click</b> the name of the <b> Order by <i>column header</i></b> from the pop-up menu that appears. You will notice next to the column header, either (↑) or (↓) denotes if the column is currently being sorted in ascending or descending order.  <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/11.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li>
-If you no longer wish to have the rows ordered with the current sort by, order by filter, you can clear it. This is accomplished by <b> Right-clicking</b> a column header and selecting <b> Clear</b> from the pop-up menu. <br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/27.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-</ol>
-</div>
-</details>
-<details>
-<summary>
-How to join tables together?<br>
-</summary>
-<div style="margin-left: 5%">
-<br>
-RONE support the standard <a href="https://www.w3schools.com/sql/sql_join.asp">join operations</a> offered by SQL.<br>
-<ul>
-<li>Left Inclusive</li>
-<li>Left Exclusive</li>
-<li>Right Inclusive</li>
-<li>Right Exclusive</li>
-<li>Full Outer Inclusion</li>
-<li>Full Outer Exclusion</li>
-<li>Inner</li>
-</ul>
-<small>
-<details>
-<summary>
-Venn Diagrams
-</summary>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/26.png" border="1px solid red"/><br>
-<br>
-</details>
-</small>
-<small>
-<details>
-<summary>
-<i>Note, RONE only supports "=" constraints.</i>
-</summary>
+You need the Garuda platform (the Community Pack 1.4 is the current release) and Java 8 or
+newer. Garuda's installer sets up Java 8; check with `java -version`.
 
-```SQL
-SELECT column name(s)
-FROM table1
-LEFT JOIN table2
-ON table1.column_name = table2.column_name;
+1. Get `RONE-gadget-2.0.0.zip`, from a release or by [building it](#building-from-source).
+2. Install it in either of these ways:
+   - **Gadget Installer:** open Garuda's Gadget Installer and load the zip.
+   - **By hand:** close Garuda, then unzip into
+     `<Garuda folder>\gadgets\11136dd6-baa0-49c0-9c1e-d2bec673eec6\`. The folder name must be
+     RONE's UUID; Garuda finds gadgets by scanning `gadgets\` when it starts.
+3. Start Garuda. RONE appears on the Dashboard under *Database* and *Pathways*.
+
+The gadget folder contains:
+
+| File | Purpose |
+|---|---|
+| `RONE-2.0.0.jar` | The application (it can also be run on its own: `java -jar RONE-2.0.0.jar`) |
+| `plugins/` | The Reactome, TargetMine and Percellome search plugins |
+| `config.txt` | [Import settings](#import-settings-for-other-gadgets-configtxt) for data that other gadgets send |
+| `gadget_config.xml`, `icons/`, `snapshots/` | What Garuda needs to list and launch RONE |
+
+To check an installation without opening any windows, run this in the gadget folder:
+
+```
+java -cp RONE-2.0.0.jar rone.app.SelfTest
 ```
 
-</details>
-</small>
-<br>
-To be able to join two tables together, you will need at least two tables. The tables will ideally contain two columns of the same values. For instance, bellow you see in the <i>SHOE.csv</i> table, there is a column called <i>Gene</i>, and in the table <i>GeneSymbols.txt.csv</i>, there is a column called <i>Gene</i>. The joint will be performed on the same column.<br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/16.png" border="1px solid red"/>
-<br>
-<br>		
-<ol>
-<li> 
-To join two tables together, select <b>Table</b> > <b> Join Table</b>.<br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/17.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li> 
-A new window called Join Table will appear. Using the combo-boxes <i>Table A</i>, and <i>Table B</i> in <i>Table Select section</i>, select the tables you would like to join.<br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/18.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li> 
-Now, you will see that it added the columns of the selected tables into the list on the left in <i>Table A section</i>, and <i>Table B section</i>. The list boxes on the right of <i>Table A section</i>, and <i>Table B section</i> denote columns included to the resulting tab. Each section is an exclude and include list (left and right). You can move columns between the include and exclude columns using the buttons:  <b>>></b>, <b><<</b>,  <b>Add All</b>,  <b>Remove All</b>.<br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/19.png" border="1px solid red"/>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/20.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li> 
-From the two combo-boxes at the top of the <i>Join Operation section</i>, select the columns from the tables you would like to constrain. Then, from the combo-box in the bottom-right corner of the <i> Join Operation</i> section, select the type of joint you would like to perform.<br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/22.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li> 
-<ol>
-<li> 
-Click <b>Add Constraint (=)</b>. You will see the constraint appear in the table. You can add several constraints by simply changing the selected columns, and then clicking <b>Add Constraint (=)</b> again.<br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/23.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-<li> 
-To remove constraints, select the constraint from the table in the Join Operations section. Click <b>Remove Selected</b><br> 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/29.png" border="1px solid red"/>
-<br>
-<br>
-</li>
-</ol>
-</li>
-<li> 
-Finally, in the Name Table section, enter the name for the new table. Click <b>Join Table</b>.
-<small>
-<details>
-<summary>
-<i>Equivelent to</i>
-</summary>
+It checks the Java version, the GarudaSDK, `config.txt`, that every plugin starts, and every
+join type, then prints `All checks passed.`
 
-```SQL
-SELECT GeneSymbols.Gene, GeneSymbols.Cluster, SHOE.Gene, SHOE.Strand, SHOE.Similarity
-FROM GeneSymbols
-LEFT JOIN SHOE
-ON GeneSymbols.Gene = SHOE.Gene;
+## Quick start
+
+1. *File › Import › from File*, and open [`examples/expression.csv`](examples/expression.csv).
+2. Click **EGFR**, then choose *Plugins › Reactome › with Gene Symbols*. A *Reactome* tab opens with every pathway that contains EGFR.
+3. Import [`examples/pathways.csv`](examples/pathways.csv) and use *Table › Join Table* to join it to the expression table on **Gene**.
+4. Click the **Gene** column header of the result, then choose *File › Export › to Garuda › as Genelist (txt)* and pick a gadget, such as Enrichr.
+
+## Manual
+
+The screenshots below are generated by an automated test (`./build.sh screenshots`) that
+drives the real application. Search results in the pictures are real answers from Reactome
+and TargetMine, recorded on 2026-12-13 ([doc/live-fixtures](doc/live-fixtures/README.md)).
+Windows draws a title bar around each window; the pictures leave it out.
+
+### Import a file
+
+RONE reads comma-separated (`.csv`) and tab-delimited text. The first row gives the column names.
+
+1. Choose *File › Import › from File*.
+
+   ![File › Import menu](doc/images/manual/02-file-import-menu.png)
+2. Pick the file and click **Open**.
+
+   ![Choosing a file](doc/images/manual/03-choose-file.png)
+3. Choose the format. RONE guesses it from the file extension. Click **OK**.
+
+   ![Choosing CSV or tab-delimited](doc/images/manual/04-file-type.png)
+4. The table opens in a new tab, named after the file. Close a tab with its **×**.
+
+   ![The imported table](doc/images/manual/05-imported-table.png)
+
+Quoted fields, commas inside quotes, and files with a byte-order mark are handled. An empty
+file is reported as an error instead of opening an empty tab.
+
+### Sort a table
+
+Right-click a column header to sort by that column.
+
+![Header menu: Sort by Log2FC](doc/images/manual/05a-sort-menu.png)
+
+- **Sort by *column*** sorts ascending. Choosing the same column again switches between ascending (↓) and descending (↑).
+- **Order by *column*** adds that column as a tie-breaker after the columns already sorted, so you can sort by *A*, then *B*, then *C*.
+- **Clear** returns the rows to their original order.
+
+Numbers sort as numbers (so 10 comes after 9), and text sorts alphabetically.
+
+![Sorted by Log2FC, descending](doc/images/manual/05b-sorted-descending.png)
+
+### Select cells and copy them to a new table
+
+- Click a cell, or drag across several cells. Ctrl-click adds more cells.
+- Click a **column header** to select the whole column; Ctrl-click more headers to add columns.
+- Export, plugins and *to Garuda* all work on the selection. With nothing selected, export uses the whole table.
+
+To copy the selection into a new tab, choose *File › Export › to Table* and give the table a name.
+
+![File › Export menu](doc/images/manual/05c-export-menu.png)
+![Naming the new table](doc/images/manual/05d-export-to-table-name.png)
+![The new table](doc/images/manual/05e-new-table.png)
+
+### Export to a file
+
+Choose *File › Export › to File*, choose a folder and a name, and click **Save**. RONE writes a
+CSV file with the column names first and the rows in the order you see them, sorted as shown.
+If the file exists, RONE asks before replacing it.
+
+### Search Reactome and TargetMine
+
+Plugins search online databases for the values you select, usually gene symbols, and put the
+answers in a new tab. Select the genes first; then choose a search from the *Plugins* menu.
+
+![Plugins › Reactome menu](doc/images/manual/06-plugins-reactome-menu.png)
+
+The search runs in the background, so you can carry on working. Each gene is searched once
+even if it is selected several times. If a search fails (no network, or the service is down),
+the tab says so and an error window gives the reason.
+
+**Reactome** (*Plugins › Reactome › with Gene Symbols*) runs a [Reactome](https://reactome.org)
+pathway analysis for each gene. You get every pathway that contains the gene, in every species
+Reactome covers, with its statistics.
+
+| Column | Meaning |
+|---|---|
+| Gene Symbol | The gene you searched |
+| Species Name | The pathway's species |
+| Pathway Name, Pathway stId | The pathway and its stable Reactome ID (`R-HSA-…`) |
+| Pathway Disease Association | `true` for disease pathways |
+| Lowest Level Pathway | `true` if the pathway has no sub-pathways |
+| Entities Ratio, Entities pValue, Entities FDR | Reactome's over-representation statistics |
+
+**TargetMine** searches [TargetMine](https://targetmine.mizuguchilab.org), an InterMine
+database for drug-target discovery. It has two searches:
+
+- *with Human Gene Symbols* finds human genes only. Use this one for human data.
+- *with Gene Symbols (all organisms)* matches the symbol in every organism TargetMine holds. For TP53 it returns rat *Tp53* as well as human *TP53*, and for EGFR also mouse and rat.
+
+![Plugins › TargetMine menu](doc/images/manual/08a-plugins-targetmine-menu.png)
+![TargetMine results for TP53](doc/images/manual/08-targetmine-results.png)
+
+Columns: Gene Primary Identifier (the Entrez Gene ID), Gene Symbol, Name, Pathways Identifier,
+Pathways Name, Organism Name, Gene Pathways Label 1 and 2 (the KEGG pathway class).
+
+**Percellome** (toxicogenomics data from NIHS Japan) is still installed, but the Percellome
+service has been **offline since 2025**. NIHS says it is down for a system update. Searches
+fail with a message saying so. See [Other data sources](#other-data-sources).
+
+### Join two tables
+
+A join puts two tables side by side wherever chosen columns hold the same value, much like
+`VLOOKUP` in a spreadsheet or `JOIN` in SQL. Open *Table › Join Table* and work down the
+numbered sections:
+
+![The join dialog](doc/images/manual/09-join-dialog.png)
+
+1. **Table Select:** pick *Table A* and *Table B*. They can be the same table.
+2. **Table A:** move the columns you want in the result from the left list to the right one, with **>>** or **Add All**.
+3. **Table B:** the same for the second table.
+4. **Join Operation:** pick a column from each table that should match, such as Gene and Gene, and click **Add Constraint (=)**. Add more pairs if rows must match on several columns. Choose the **Join Type**.
+5. **Name Table:** name the result and click **Join Tables**.
+
+![The joined table](doc/images/manual/10-join-result.png)
+
+The seven join types:
+
+| Join type | Keeps | Example (expression ⟕ pathways on Gene) |
+|---|---|---|
+| LEFT INCLUSIVE | Every row of A, with B's values where they match (blank where they don't) | All 5 genes; TP53 has no pathway, EGFR has two |
+| LEFT EXCLUSIVE | Rows of A with **no** match in B | TP53 |
+| RIGHT INCLUSIVE | Every row of B, with A's values where they match | All 6 pathway rows; PTEN has no expression values |
+| RIGHT EXCLUSIVE | Rows of B with no match in A | PTEN |
+| FULL OUTER INCLUSIVE | Every row of both | All of the above |
+| FULL OUTER EXCLUSIVE | Rows of either table that have no match | TP53 and PTEN |
+| INNER | Only rows that match in both | The 5 matched pathway rows |
+
+The join runs in RONE's database, so large tables are fine. Only "=" matches are supported.
+The result is an ordinary table: you can sort it, export it, search it or join it again.
+
+### Receive data from another gadget
+
+When another gadget sends RONE data (in that gadget, choose RONE as the target), RONE opens it
+as a new table named after the sender. If `config.txt` has no
+[import setting](#import-settings-for-other-gadgets-configtxt) for the sender, RONE first asks:
+
+![Confirming data from Gene ID Converter](doc/images/manual/13-receive-from-gadget.png)
+![The received table](doc/images/manual/14-received-table.png)
+
+Without a setting, a `.csv` or `.tsv` file uses its first row as column names. Any other file
+(such as a `.txt` gene list) is read one value per line, in a column named after the file
+format. RONE accepts `txt` and `csv` files in the `genelist`, `ensemble` and `txt`/`csv`
+formats.
+
+### Import settings for other gadgets (config.txt)
+
+Some gadgets send tables without a header row. An import setting tells RONE the column names,
+the separator, and whether to drop the first line. With a setting, RONE imports that gadget's
+data without asking. The settings live in `config.txt` in RONE's gadget folder. Each gadget
+gets three lines, keyed by the gadget's UUID (preferred) or its name:
+
+```properties
+# Reactome gadget, by UUID
+Garuda.1bd616c8-86aa-4ea0-9783-70f7b35f916b.separator=,
+Garuda.1bd616c8-86aa-4ea0-9783-70f7b35f916b.column_headers=Pathway, Species, Coverage (%), PVal, FDR, Entry
+Garuda.1bd616c8-86aa-4ea0-9783-70f7b35f916b.skip_header=false
+
+# A gadget by name: escape spaces in the name with a backslash
+Garuda.My\ Example\ Gadget.separator=\t
+Garuda.My\ Example\ Gadget.column_headers=Gene, Score
+Garuda.My\ Example\ Gadget.skip_header=true
 ```
 
-</details>
-</small>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/24.png" border="1px solid red"/>
-</li>
-<li> 
-The resulting table can be seen the new tab. 
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/25.png" border="1px solid red"/> 
-</li>
-</ol>
-</div>
-</details>
-</details>
+- `separator`: one character, or `\t` for tab. The old spelling `seperator` still works.
+- `column_headers`: comma-separated names. Spaces around commas are ignored.
+- `skip_header`: `true` to drop the first line of the data (because it holds the gadget's own headers), `false` to keep it.
 
-<h2>Plugins</h2>
-<details>
-<summary>
-How to use plugins?<br>
-</summary>
-<div style="margin-left: 5%">
-When RONE begins, it trys to activate its plugins. If the plugin has been loaded successfully, it can be accessed from the plugin menu. <br>
-<img src="https://raw.githubusercontent.com/carlin54/RONE/master/doc/images/28.png" border="1px solid red"/>
-<br>
-<br>
-<div style="margin-left: 5%">
-<details>
-<summary>
-Default plugins 
-</summary>
-<div style="margin-left: 5%">
-<details>
-<summary>
-TargetMine 
-</summary>
-<table style="width:100%">
-<tr>
-<th>Input</th>
-<th>Output</th>
-</tr>
-<tr>
-<td>Gene Symbol</td>
-<td>Gene Symbol, Primary Identifer, Name, Pathway Identifer, Pathway Name, Organism Name, Gene Pathway Label 1, Gene Pathway Label 2</td>
-</tr>
-</table>
-<br>
-<br>
-</details>
-</div>
-<div style="margin-left: 5%">
-<details>
-<summary>
-Reactome
-</summary>
-<table style="width:100%">
-<tr>
-<th>Input</th>
-<th>Output</th>
-</tr>
-<tr>
-<td>Gene Symbols</td>
-<td>Gene Symbol, Species Name, Pathway Name, Pathway stId, Pathway Disease Association, Pathway III, Entities Ratio, Entities 	pValue, Entities FDR</td>
-</tr>
-</table>
-<br>
-<br>
-</details>
-<details>
-<summary>
-Percellome
-</summary>
-<table style="width:100%">
-<tr>
-<th>Input</th>
-<th>Output</th>
-</tr>
-<tr>
-<td>Gene Symbol, Species</td>
-<td>Gene Symbol, Probe (Affy ID), Found Gene Symbol</td>
-</tr>
-<tr>
-<td>Probe IDs, Species</td>
-<td>Probe ID (Affy ID), Gene Symbol, Biological Function, Cellular Function, Molecular Function</td>
-</tr>
-</table>
-<br>
-<br>
-</details>
-</div>
-</details>
-</div>
-</details>
-<details>
-<summary>
-<strike>How to create plugins?</strike><br>
-</summary>
-</details>
-<details>
-<summary>
-<strike>How to install plugins?</strike><br>
-</summary>
-</details>
-<br>
+A gadget's UUID is the name of its folder under `<Garuda folder>\gadgets\`, and is also in its
+`gadget_config.xml`. RONE reads `config.txt` each time data arrives, so changes need no restart.
+
+### Send data to another gadget
+
+1. Select what to send. For a gene list, click the **Gene** column header.
+2. Choose *File › Export › to Garuda* and a format. Use *Genelist* for gene symbols and *Ensemble* for Ensembl IDs, as a `.txt` file (one per line) or `.csv`.
+
+   ![File › Export › to Garuda](doc/images/manual/11-export-to-garuda-menu.png)
+3. Garuda lists the gadgets that accept that format. Click one to send the data and open it. Click outside the panel to close it without sending.
+
+   ![Garuda's list of compatible gadgets](doc/images/manual/12-send-to-gadget.png)
+
+The gadgets listed depend on what you have installed. The list above is illustrative (in the
+screenshot test, a stand-in core supplies it).
+
+## RONE in the Garuda ecosystem: worked examples
+
+These workflows use gadgets from the Garuda 1.4 Community Pack. RONE's side of each one is
+covered by the automated tests. The other gadgets are described from their published
+input and output formats (in their `gadget_config.xml`), not from tests; see
+[What is and isn't verified](#what-is-and-isnt-verified).
+
+**1. From a differential-expression list to enriched pathways**
+1. Import your results table (gene symbol, log2 fold change, p-value), as in [`examples/expression.csv`](examples/expression.csv).
+2. Sort by PValue and select the significant genes in the **Gene** column.
+3. *Export › to Garuda › as Genelist (txt)* → **Enrichr** or **PANTHER** for an enrichment analysis, or → **Reactome Pathways Browser** to see the genes painted on pathway diagrams.
+
+**2. Mixed identifiers → one table**
+1. Send a gene list from RONE to **Gene ID Converter** (accepts `genelist` txt). It maps HGNC symbols to Entrez, Ensembl, UniProt and other IDs.
+2. Send the converted table back to RONE. Add an [import setting](#import-settings-for-other-gadgets-configtxt) for Gene ID Converter so it arrives with proper column names and without the question.
+3. Join it to your data on the symbol column, so every row has every identifier.
+
+**3. Pathways from two databases side by side**
+1. Select your genes and run both *Reactome › with Gene Symbols* and *TargetMine › with Human Gene Symbols*.
+2. Join the Reactome tab and the TargetMine tab on **Gene Symbol** with INNER to see where they agree. Use LEFT EXCLUSIVE to see the pathways only Reactome reports.
+3. Export the result to a file, or send the pathway column to another gadget.
+
+**4. Collect results from other gadgets**
+The **Reactome gadget** sends `csv` tables. With the shipped `config.txt` setting for its UUID
+(`1bd616c8-…`), they arrive as tables with named columns, ready to join with your own data or
+with a TargetMine search.
+
+## Other data sources
+
+[doc/DATA-SOURCES.md](doc/DATA-SOURCES.md) surveys databases that could become plugins, each
+checked live: HumanMine/MouseMine, Ensembl, g:Profiler, STRING, UniProt, NCBI E-utilities,
+WikiPathways, Enrichr, PANTHER and KEGG, ranked with their licences. The short version:
+**HumanMine/MouseMine** is the cheapest to add (same InterMine API as TargetMine), then
+**Ensembl** and **g:Profiler**. KEGG is not recommended because its API is for academic users only.
+
+Every plugin's address can be changed without rebuilding, for a mirror or if a service moves:
+start RONE with `-Drone.reactome.url=…`, `-Drone.targetmine.url=…` or `-Drone.percellome.url=…`.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| *"Unable to connect to the Garuda Platform"* when sending | Start Garuda first. RONE talks to the Garuda core on `localhost:9000`. RONE also works without Garuda; only *to Garuda* and receiving data need it |
+| A search tab shows an error | Check your internet connection and that the service is up ([Reactome](https://reactome.org), [TargetMine](https://targetmine.mizuguchilab.org)). Percellome is offline |
+| The Plugins menu says *No plugins installed* | The `plugins` folder must be next to `RONE-2.0.0.jar`. Run the self-test to see which plugins load |
+| `UnsupportedClassVersionError` | Java is older than 8. Install Java 8 or newer |
+| Data from a gadget has wrong or missing column names | Add an [import setting](#import-settings-for-other-gadgets-configtxt) for that gadget |
+| Anything else | Run `java -cp RONE-2.0.0.jar rone.app.SelfTest` in the gadget folder and include its output in a bug report |
+
+## Building from source
+
+You need a JDK 17 or newer (the code is compiled for Java 8, but the test tools need 17).
+Maven is downloaded automatically by the wrapper if you don't have it.
+
+```
+./build.sh              # Linux/macOS: clean build, all tests, self-test, gadget zip
+build.cmd               # Windows: the same
+./build.sh quick        # gadget zip only, no tests
+./build.sh screenshots  # regenerate the manual's screenshots
+./build.sh run          # start the built RONE
+```
+
+The gadget is written to `rone-gadget/target/RONE-gadget-2.0.0.zip`, and unpacked in
+`rone-gadget/target/gadget/`. On Linux without a display, the UI tests run under `xvfb-run`
+if it is installed. Set `JAVA8_HOME` to run the self-test on a real Java 8.
+
+The project layout, test suites and how to add a plugin are described in
+[doc/DEVELOPING.md](doc/DEVELOPING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## What is and isn't verified
+
+- **Tested automatically (on every build):**
+  - 349 unit and UI tests. The UI tests click through the real windows.
+  - GarudaSDK 2.0 messaging, against a stand-in Garuda core that speaks the SDK's protocol.
+  - Reactome and TargetMine parsing, against complete real responses.
+  - Each compiled class targets Java 8.
+- **Checked by hand against the live services (2026-12-13):**
+  - Reactome (release 98) and TargetMine (release 26r3) searches.
+  - Garuda 1.4's gadget folder layout.
+  - The self-test on a real Java 8 runtime.
+- **Not yet verified:**
+  - A full round trip through a real Garuda 1.4 core, with real gadgets sending to and receiving from RONE.
+  - Installing through the Gadget Installer.
+  - The UI tests have run on Linux only, though the look is the same on Windows, since RONE uses Java's own cross-platform look.
+- **Known limitations:**
+  - Percellome is offline.
+  - GarudaSDK 2.0 (the latest; the 1.4 pack ships the same jar) depends on Jackson 1.9, which is no longer maintained.
+  - The SDK closes the gadget when Garuda sends "terminate".
+
+## Licence
+
+RONE is free software under the [GNU General Public License v3](LICENCE). Copyright © 2021 Carlin R. Connell.

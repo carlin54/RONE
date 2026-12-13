@@ -554,11 +554,13 @@ public final class MainWindow implements GarudaHandler.Listener {
 		runOnEdtAndWait(() -> {
 			Object[] options = { "Continue", "Cancel" };
 			int answer = JOptionPane.showOptionDialog(mMainWindowJFrame,
-					"File Name: " + request.fileName() + "\n"
+					request.senderName() + " sent RONE a file. Import it as a new table?\n\n"
+							+ "File Name: " + request.fileName() + "\n"
 							+ "File Format: " + request.fileFormat() + "\n"
 							+ "Sender Name: " + request.senderName() + "\n"
 							+ "Sender ID: " + request.senderId() + "\n"
-							+ "File Location: " + request.file().getAbsolutePath() + "\n",
+							+ "File Location: " + request.file().getAbsolutePath() + "\n\n"
+							+ "To import this gadget's data without asking, add an import setting for it to config.txt.",
 					"Garuda Import", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
 			accepted.set(answer == 0);
 		});

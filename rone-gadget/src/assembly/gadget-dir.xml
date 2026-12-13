@@ -1,0 +1,39 @@
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <id>gadget-dir</id>
+  <formats><format>dir</format></formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <fileSets>
+    <!-- gadget_config.xml gets the version filled in; everything else is copied as is. -->
+    <fileSet>
+      <directory>src/gadget</directory>
+      <outputDirectory>/</outputDirectory>
+      <includes><include>gadget_config.xml</include></includes>
+      <filtered>true</filtered>
+    </fileSet>
+    <fileSet>
+      <directory>src/gadget</directory>
+      <outputDirectory>/</outputDirectory>
+      <excludes><exclude>gadget_config.xml</exclude></excludes>
+    </fileSet>
+  </fileSets>
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>/</outputDirectory>
+      <includes><include>rone:rone-app</include></includes>
+      <outputFileNameMapping>RONE-${artifact.version}.jar</outputFileNameMapping>
+      <useTransitiveDependencies>false</useTransitiveDependencies>
+    </dependencySet>
+    <dependencySet>
+      <outputDirectory>plugins</outputDirectory>
+      <includes>
+        <include>rone:reactome-search</include>
+        <include>rone:targetmine-search</include>
+        <include>rone:percellome-search</include>
+      </includes>
+      <outputFileNameMapping>${artifact.build.finalName}.jar</outputFileNameMapping>
+      <useTransitiveDependencies>false</useTransitiveDependencies>
+    </dependencySet>
+  </dependencySets>
+</assembly>
