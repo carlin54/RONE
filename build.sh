@@ -38,11 +38,11 @@ case "${1:-all}" in
   all)
     with_display "${MVN[@]}" clean verify
     selftest
-    echo "== Gadget: rone-gadget/target/RONE-gadget-*.zip (unpacked in $GADGET)"
+    echo "== Gadget: rone-gadget/target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip (unpacked in $GADGET)"
     ;;
   quick)
     "${MVN[@]}" clean package -DskipTests
-    echo "== Gadget: rone-gadget/target/RONE-gadget-*.zip"
+    echo "== Gadget: rone-gadget/target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip"
     ;;
   test)
     with_display "${MVN[@]}" verify

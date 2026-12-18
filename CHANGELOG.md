@@ -29,6 +29,7 @@ the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 - The licence is stated correctly as GPL v3 (the README said LGPL; the LICENCE file and source headers are GPL v3).
 
 ### Fixed
+- The gadget zip is named by RONE's UUID and holds one folder of the same name, which is what Garuda's Gadget Installer needs. (It said "No gadget folder present" before.)
 - **Join dialog:** choosing a table wiped the columns you had picked; the pickers could come up empty; only INNER joins worked, because the join-type labels didn't match; a table couldn't be joined with itself; the dialog was too narrow for its controls.
 - Cancelling the file chooser or the format question threw an error.
 - Importing an empty file now says the file is empty.

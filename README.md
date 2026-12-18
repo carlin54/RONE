@@ -39,9 +39,11 @@ Click a heading below to expand it.
 You need the Garuda platform (the Community Pack 1.4 is the current release) and Java 8 or
 newer. Garuda's installer sets up Java 8; check with `java -version`.
 
-1. Get `RONE-gadget-2.0.0.zip`, from a release or by [building it](#building-from-source).
+1. Get `11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip`, from a release or by [building it](#building-from-source).
 2. Install it in either of these ways:
-   - **Gadget Installer:** open Garuda's Gadget Installer and load the zip.
+   - **Gadget Installer:** open Garuda's Gadget Installer (Dashboard › *Installer*), click
+     *Select Files* and choose the zip. Don't rename the zip: the installer looks for a folder
+     inside it with the same name as the file.
    - **By hand:** close Garuda, then unzip into `<Garuda folder>\gadgets\`. The zip holds one
      folder, `11136dd6-baa0-49c0-9c1e-d2bec673eec6` (RONE's UUID); Garuda finds gadgets by
      scanning `gadgets\` when it starts.
@@ -420,6 +422,7 @@ Start RONE with one of these Java options: `-Drone.reactome.url=…`, `-Drone.ta
 | The Plugins menu says *No plugins installed* | The `plugins` folder must be next to `RONE-2.0.0.jar`. Run the self-test to see which plugins load |
 | `UnsupportedClassVersionError` | Java is older than 8. Install Java 8 or newer |
 | Data from a gadget has wrong or missing column names | Add an [import setting](#manual) for that gadget |
+| The Garuda Dashboard draws once, then ignores clicks or doesn't redraw (seen on a 5120×1440 screen with an NVIDIA card) | A Java drawing problem in Garuda, not RONE. Start Garuda with Java's Direct3D drawing off: set the environment variable `_JAVA_OPTIONS=-Dsun.java2d.d3d=false`, then start Garuda |
 | Anything else | Run `java -cp RONE-2.0.0.jar rone.app.SelfTest` in the gadget folder and include its output in a bug report |
 
 </details>
@@ -441,7 +444,7 @@ build.cmd               # Windows: the same
 ./build.sh livecheck    # run every plugin search against the live services
 ```
 
-The gadget is written to `rone-gadget/target/RONE-gadget-2.0.0.zip`, and unpacked in
+The gadget is written to `rone-gadget/target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip`, and unpacked in
 `rone-gadget/target/gadget/`. On Linux without a display, the UI tests run under `xvfb-run`
 if it is installed. Set `JAVA8_HOME` to run the self-test on a real Java 8.
 
