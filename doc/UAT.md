@@ -91,18 +91,22 @@ You need:
 
 ## Run of 2026-12-18 (Claude, driving the screen of a Windows 11 PC)
 
-Garuda Community 1.4 Pack, Java 1.8.0_513, 5120×1440 display. Garuda was started with
-`_JAVA_OPTIONS=-Dsun.java2d.d3d=false` because its Dashboard does not repaint otherwise on this PC.
+Garuda Community 1.4 Pack, Java 1.8.0_513, 5120×1440 display, NVIDIA RTX 3080. Final build: master `205c1bd`.
+Garuda was started with `_JAVA_OPTIONS=-Dsun.java2d.d3d=false`, because its Dashboard does not repaint otherwise on this PC.
+RONE now turns Direct3D off for itself, so it no longer needs that setting.
 
 | Steps | Result |
 |---|---|
-| A2–A5 | Pass. The Gadget Installer installed `11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip`; the Dashboard lists RONE; it launches with the welcome dialog; About and the Plugins menu order are right |
-| B1–B3 | Pass |
-| B4–B6 | Not run |
-| C1, C2, C3a (Pathways), C3c (TP53 only), C3d, C3e, C3g, C3i (Gene), C4 | Pass. C4 shows the offline message, but in the generic "Exception Thrown" window, and leaves an empty Percellome tab |
-| C3, C3a (GO), C3b, C3f, C3h, C3i (GEO), C3j, C5 | Not run on screen. All are covered by `./build.sh livecheck` (40/40 on this PC) except C3j and C5 |
-| D | Not run on screen. F3 checks every join type |
-| E1, E4 (send half) | Pass. Gene ID Converter opened with the 5 genes. The panel needs a **double-click** |
-| E4 (return half), E3, E5–E7 | Not verified. Gene ID Converter's own Launch stays at "Launching Process now..." and its converter never starts, so it had nothing to send back. That is inside the Gene ID Converter gadget, not RONE |
-| F3 | Pass: `All checks passed.` in the installed gadget folder |
-| F1, F2, F4 | Not run |
+| A2–A5, A4b | Pass, including after uninstall and reinstall (F4). The Dashboard shows the new description, and *Don't show this again* is remembered |
+| B1–B3, B5 | Pass |
+| C1, C2, C3a (Pathways), C3c (TP53), C3d, C3e, C3g, C3i (Gene), C4 | Pass. C4 shows the offline message in the generic "Exception Thrown" window and leaves an empty Percellome tab |
+| Other C steps | Not run on screen. `./build.sh livecheck` covers them (40/40 on this PC), except C3j and C5 |
+| D1, D2 | Pass (6 rows, TP53 with a blank pathway, EGFR twice). F3 checks every join type |
+| E1 | Pass. Garuda's panel needs a **double-click** |
+| E4 send half | Pass. Gene ID Converter received the 5 genes, but its own Launch hangs because Windows 11 no longer includes `wmic` (see the README's troubleshooting section). Run by hand, its converter reads RONE's list correctly |
+| E6 | Pass. Reactome gadget → RONE imported without asking, using the columns from `config.txt` |
+| E4 return half (via Nandi File Gateway) | Pass. RONE asked first; **Continue** opened a tab with all 5 genes |
+| E3, E5, E7, F2 | Not run |
+| F1 | Pass: plugins work, and *to Garuda* says it can't connect. Before the Direct3D fix its windows were blank on this PC |
+| F3 | Pass |
+| F4 | Pass |
