@@ -160,6 +160,9 @@ public final class MainWindow implements GarudaHandler.Listener {
 	private TableJoinDialog mTableJoinDialog;
 	private PluginManager mPluginManager;
 	private volatile GarudaHandler mGarudaHandler;
+
+	/** Where the file choosers open: the user's default folder (Documents on Windows), then the last one used. */
+	private File mLastFolder;
 	private Path mTempDir;
 
 	public MainWindow() {
@@ -398,13 +401,14 @@ public final class MainWindow implements GarudaHandler.Listener {
 	// -------------------------------------------------------------------------------
 
 	private void importFromFile() {
-		JFileChooser chooser = new JFileChooser(mOptions.mPaths.home().toFile());
+		JFileChooser chooser = new JFileChooser(mLastFolder);
 		chooser.setName("importFileChooser");
 		chooser.setDialogTitle("Import");
 		if (chooser.showOpenDialog(mMainWindowJFrame) != JFileChooser.APPROVE_OPTION) {
 			return;
 		}
 		File file = chooser.getSelectedFile();
+		mLastFolder = chooser.getCurrentDirectory();
 		if (file == null || !file.isFile()) {
 			message("Import error", "The file does not exist.", JOptionPane.ERROR_MESSAGE);
 			return;
@@ -443,13 +447,14 @@ public final class MainWindow implements GarudaHandler.Listener {
 			message("Export error", "No table to export data from.", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		JFileChooser chooser = new JFileChooser(mOptions.mPaths.home().toFile());
+		JFileChooser chooser = new JFileChooser(mLastFolder);
 		chooser.setName("exportFileChooser");
 		chooser.setDialogTitle("Export to File");
 		chooser.setFileFilter(new FileNameExtensionFilter("Comma-Separated Value Files", "csv"));
 		if (chooser.showSaveDialog(mMainWindowJFrame) != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
 			return;
 		}
+		mLastFolder = chooser.getCurrentDirectory();
 		File file = FileManager.withCsvExtension(chooser.getSelectedFile());
 		if (file.exists()) {
 			int answer = JOptionPane.showConfirmDialog(mMainWindowJFrame, file.getName() + " already exists. Replace it?",
