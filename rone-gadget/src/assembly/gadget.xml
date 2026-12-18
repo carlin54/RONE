@@ -3,7 +3,10 @@
           xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
   <id>gadget-zip</id>
   <formats><format>zip</format></formats>
-  <includeBaseDirectory>false</includeBaseDirectory>
+  <includeBaseDirectory>true</includeBaseDirectory>
+  <!-- Garuda's Gadget Installer needs the files inside a folder named by the gadget's UUID
+       ("No gadget folder present" otherwise; checked with Gadget Installer 1.2 on 2026-12-18). -->
+  <baseDirectory>11136dd6-baa0-49c0-9c1e-d2bec673eec6</baseDirectory>
   <fileSets>
     <!-- gadget_config.xml gets the version filled in; everything else is copied as is. -->
     <fileSet>

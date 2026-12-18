@@ -42,9 +42,9 @@ newer. Garuda's installer sets up Java 8; check with `java -version`.
 1. Get `RONE-gadget-2.0.0.zip`, from a release or by [building it](#building-from-source).
 2. Install it in either of these ways:
    - **Gadget Installer:** open Garuda's Gadget Installer and load the zip.
-   - **By hand:** close Garuda, then unzip into
-     `<Garuda folder>\gadgets\11136dd6-baa0-49c0-9c1e-d2bec673eec6\`. The folder name must be
-     RONE's UUID; Garuda finds gadgets by scanning `gadgets\` when it starts.
+   - **By hand:** close Garuda, then unzip into `<Garuda folder>\gadgets\`. The zip holds one
+     folder, `11136dd6-baa0-49c0-9c1e-d2bec673eec6` (RONE's UUID); Garuda finds gadgets by
+     scanning `gadgets\` when it starts.
 3. Start Garuda. RONE appears on the Dashboard under *Database* and *Pathways*.
 
 The gadget folder contains:
@@ -52,7 +52,7 @@ The gadget folder contains:
 | File | Purpose |
 |---|---|
 | `RONE-2.0.0.jar` | The application (it can also be run on its own: `java -jar RONE-2.0.0.jar`) |
-| `plugins/` | The Reactome, TargetMine and Percellome search plugins |
+| `plugins/` | The nine search plugins |
 | `config.txt` | [Import settings](#manual) for data that other gadgets send |
 | `gadget_config.xml`, `icons/`, `snapshots/` | What Garuda needs to list and launch RONE |
 
