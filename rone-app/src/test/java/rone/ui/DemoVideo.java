@@ -350,6 +350,21 @@ class DemoVideo extends UiTestBase {
 		robot.waitForIdle();
 	}
 
+	/** Types one character with the real keyboard, so no window is moved. */
+	private void awtType(char ch) {
+		int code = java.awt.event.KeyEvent.getExtendedKeyCodeForChar(ch);
+		boolean shift = Character.isUpperCase(ch);
+		if (shift) {
+			awt.keyPress(java.awt.event.KeyEvent.VK_SHIFT);
+		}
+		awt.keyPress(code);
+		awt.keyRelease(code);
+		if (shift) {
+			awt.keyRelease(java.awt.event.KeyEvent.VK_SHIFT);
+		}
+		sleep(75);
+	}
+
 	private void type(String s) {
 		for (char ch : s.toCharArray()) {
 			robot.type(ch);
@@ -413,7 +428,7 @@ class DemoVideo extends UiTestBase {
 			return false;
 		}));
 		robot.waitForIdle();
-		return GuiActionRunner.execute(() -> {
+		DatabaseTabbedPane.Tab tab = GuiActionRunner.execute(() -> {
 			for (DatabaseTabbedPane.Tab t : app.getTabbedPane().getTabs()) {
 				if (t.getName().startsWith(prefix)) {
 					return t;
@@ -421,6 +436,26 @@ class DemoVideo extends UiTestBase {
 			}
 			return null;
 		});
+		// Live searches fill the table after the tab is ready: wait for the first rows to arrive.
+		long until = System.currentTimeMillis() + 90000;
+		while (System.currentTimeMillis() < until) {
+			int rows = GuiActionRunner.execute(() -> {
+				java.util.List<Component> found = new java.util.ArrayList<>();
+				find(app.getFrame().getContentPane(), JTable.class, found);
+				for (Component c : found) {
+					if (("table:" + tab.getName()).equals(c.getName())) {
+						return ((JTable) c).getRowCount();
+					}
+				}
+				return -1;
+			});
+			if (rows != 0) {
+				break;
+			}
+			sleep(250);
+		}
+		sleep(1500);
+		return tab;
 	}
 
 	private JTable table(String tab) {
@@ -882,10 +917,17 @@ class DemoVideo extends UiTestBase {
 		sleep(800);
 
 		beat("j6");
-		go(dialog.textBox("newTableName").target());
+		javax.swing.text.JTextComponent nameField = dialog.textBox("newTableName").target();
+		go(nameField);
 		click();
-		dialog.textBox("newTableName").deleteText();
-		type("Expression with pathways");
+		GuiActionRunner.execute(() -> {
+			nameField.setText("");
+			nameField.requestFocusInWindow();
+		});
+		robot.waitForIdle();
+		for (char ch : "Expression with pathways".toCharArray()) {
+			awtType(ch);
+		}
 		sleep(500);
 		go(dialog.button("joinTables").target());
 		click(dialog, "joinTables");
