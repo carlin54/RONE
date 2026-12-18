@@ -115,7 +115,8 @@ final class HelpDialogs {
 	static String welcomeMessage() {
 		return "Welcome to RONE " + version() + ".\n\n"
 				+ "RONE organises data from several sources into tables you can sort, join,\n"
-				+ "search in Reactome and TargetMine, and share with other Garuda gadgets.\n\n"
+				+ "search in Reactome, TargetMine, InterMine, Ensembl, UniProt, g:Profiler,\n"
+				+ "STRING and NCBI, and share with other Garuda gadgets.\n\n"
 				+ "Author: " + AUTHOR + "\n"
 				+ "User manual (with pictures): " + MANUAL_URL + "\n\n"
 				+ "You can open the manual at any time from Help \u203a User Manual.";

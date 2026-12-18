@@ -59,7 +59,8 @@ public class PercellomeSearchPlugin extends SearchPlugin {
 
 		/** Asks which species to search. Returns null if the user cancels. */
 		PercellomeSearch.Species askSpecies() {
-			Object answer = JOptionPane.showInputDialog(null, "Species:", "Percellome", JOptionPane.PLAIN_MESSAGE, null,
+			Object answer = JOptionPane.showInputDialog(
+					java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow(), "Species:", "Percellome", JOptionPane.PLAIN_MESSAGE, null,
 					PercellomeSearch.Species.values(), PercellomeSearch.Species.Mouse);
 			return (PercellomeSearch.Species) answer;
 		}
