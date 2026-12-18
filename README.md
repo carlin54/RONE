@@ -337,7 +337,7 @@ A gadget's UUID is the name of its folder under `<Garuda folder>\gadgets\`, and 
 2. Choose *File › Export › to Garuda* and a format. Use *Genelist* for gene symbols and *Ensemble* for Ensembl IDs, as a `.txt` file (one per line) or `.csv`.
 
    ![File › Export › to Garuda](doc/images/manual/11-export-to-garuda-menu.png)
-3. Garuda lists the gadgets that accept that format. Click one to send the data and open it. Click outside the panel to close it without sending.
+3. Garuda lists the gadgets that accept that format. Double-click one to send the data and open it (a single click only selects it). Click outside the panel to close it without sending.
 
    ![Garuda's list of compatible gadgets](doc/images/manual/12-send-to-gadget.png)
 

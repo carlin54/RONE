@@ -68,8 +68,8 @@ You need:
 |---|---|---|---|
 | E1 | In `expression.csv`, click the **Gene** header, then *File › Export › to Garuda › as Genelist (txt)* | Garuda's panel slides in, listing gadgets that accept gene lists (for example Reactome Pathways Browser, Gene ID Converter, PANTHER) | |
 | E2 | Click outside the panel | The panel closes without sending | |
-| E3 | Repeat E1 and click **Reactome Pathways Browser** | That gadget opens with the 5 genes | |
-| E4 | Repeat E1 and click **Gene ID Converter**. Convert the genes, then send the result back to RONE | RONE asks *"Gene ID Converter sent RONE a file. Import it as a new table?"* **Continue** opens a new tab with the converted IDs | |
+| E3 | Repeat E1 and double-click **Reactome Pathways Browser** | That gadget opens with the 5 genes | |
+| E4 | Repeat E1 and double-click **Gene ID Converter**. Convert the genes, then send the result back to RONE | RONE asks *"Gene ID Converter sent RONE a file. Import it as a new table?"* **Continue** opens a new tab with the converted IDs | |
 | E5 | Repeat E4, but click **Cancel** in RONE | No tab opens. The sending gadget is told the import was declined, and neither program hangs | |
 | E6 | Send a result from the **Reactome gadget** (UUID `1bd616c8-…`, which has a setting in `config.txt`) to RONE | It imports **without asking**, with the columns named in `config.txt` | |
 | E7 | Close RONE, then send something to RONE from another gadget | Garuda starts RONE, or offers to, and the data arrives | |
@@ -88,3 +88,21 @@ You need:
 | Tester | Date | Garuda version | Windows version | Java version | Overall |
 |---|---|---|---|---|---|
 | | | | | | |
+
+## Run of 2026-12-18 (Claude, driving the screen of a Windows 11 PC)
+
+Garuda Community 1.4 Pack, Java 1.8.0_513, 5120×1440 display. Garuda was started with
+`_JAVA_OPTIONS=-Dsun.java2d.d3d=false` because its Dashboard does not repaint otherwise on this PC.
+
+| Steps | Result |
+|---|---|
+| A2–A5 | Pass. The Gadget Installer installed `11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip`; the Dashboard lists RONE; it launches with the welcome dialog; About and the Plugins menu order are right |
+| B1–B3 | Pass |
+| B4–B6 | Not run |
+| C1, C2, C3a (Pathways), C3c (TP53 only), C3d, C3e, C3g, C3i (Gene), C4 | Pass. C4 shows the offline message, but in the generic "Exception Thrown" window, and leaves an empty Percellome tab |
+| C3, C3a (GO), C3b, C3f, C3h, C3i (GEO), C3j, C5 | Not run on screen. All are covered by `./build.sh livecheck` (40/40 on this PC) except C3j and C5 |
+| D | Not run on screen. F3 checks every join type |
+| E1, E4 (send half) | Pass. Gene ID Converter opened with the 5 genes. The panel needs a **double-click** |
+| E4 (return half), E3, E5–E7 | Not verified. Gene ID Converter's own Launch stays at "Launching Process now..." and its converter never starts, so it had nothing to send back. That is inside the Gene ID Converter gadget, not RONE |
+| F3 | Pass: `All checks passed.` in the installed gadget folder |
+| F1, F2, F4 | Not run |
