@@ -13,7 +13,9 @@ It is written in Java (Swing) and uses GarudaSDK 2.0, an embedded HSQLDB databas
 plugins. It runs on Java 8 or newer, which includes the Java 8 runtime that the Garuda 1.4
 Community Pack installs.
 
-A demonstration video of version 1 is [on YouTube](https://www.youtube.com/watch?v=3xwriU14dnk).
+**Video tutorial:** [RONE-tutorial.mp4](RONE-tutorial.mp4) (10 minutes, narrated) shows RONE 2.0 running in Garuda 1.4
+against the live databases. Chapters: Why RONE (0:00), Install and check (1:15), Import, sort and select (2:24),
+Search eight databases (3:59), Join tables (6:54), Share with Garuda gadgets (8:09), Three workflows (9:03).
 
 ![RONE showing Reactome results for EGFR](doc/images/manual/07-reactome-results.png)
 

@@ -106,25 +106,53 @@ def label_sprite(text):
     return np.asarray(im.resize((im.width // 2, im.height // 2), Image.LANCZOS)).astype(np.float32) / 255
 
 # ---------- render a footage segment [w0, w1) wall-clock with overlays ----------
-def footage(name, w0, w1, label):
+def footage(name, w0, w1, label, segbeats=None):
     out = f'{WORK}/{name}.mp4'
     v0 = w0 - offset
-    n = int(round((w1 - w0) * FPS))
+    # Time map: within each beat, play at 1x while the narration runs, then fast-forward
+    # any long wait (a live search loading) into at most 2.5 s.
+    pieces = []  # (out_len, wall_start, wall_len)
+    if segbeats:
+        bounds = [w0] + [beats[b] for b in segbeats[1:]] + [w1]
+        for k, b in enumerate(segbeats):
+            a, z = bounds[k], bounds[k + 1]
+            keep = (beats[b] - a) + DUR[b] + 1.2
+            tail = 4.5
+            if z - a > keep + tail + 3.0:
+                mid = z - a - keep - tail
+                pieces.append((keep, a, keep)); pieces.append((1.5, a + keep, mid)); pieces.append((tail, z - tail, tail))
+            else:
+                pieces.append((z - a, a, z - a))
+    else:
+        pieces.append((w1 - w0, w0, w1 - w0))
+    def wall(u):
+        for ol, ws, wl in pieces:
+            if u < ol: return ws + u * wl / ol
+            u -= ol
+        return w1
+    def out_time(t):
+        acc = 0
+        for ol, ws, wl in pieces:
+            if t < ws + wl: return acc + (t - ws) * ol / wl
+            acc += ol
+        return acc
+    n = int(round(sum(p[0] for p in pieces) * FPS))
     lab = label_sprite(label) if label else None
     cw, ch = int(region[2] * scale), int(region[3] * scale)
     vf = f'crop={cw}:{ch}:0:0,scale={W}:{H}:flags=lanczos,fps={FPS}' if (cw, ch) != (W, H) else f'fps={FPS}'
-    dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', f'{v0:.3f}', '-i', video, '-frames:v', str(n), '-vf', vf, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', f'{v0:.3f}', '-i', video, '-t', f'{w1 - w0 + 0.5:.3f}', '-vf', vf, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', out], stdin=subprocess.PIPE)
     sx = W / cw
-    last = None
+    last = None; src_i = -1
     for i in range(n):
-        b = dec.stdout.read(W * H * 3)
-        if len(b) < W * H * 3:
-            if last is None: break
-            fr = last.copy()
-        else:
-            fr = np.frombuffer(b, np.uint8).reshape(H, W, 3).copy(); last = fr
-        t = w0 + i / FPS
+        t = wall(i / FPS)
+        want = int((t - w0) * FPS)
+        while src_i < want:
+            b = dec.stdout.read(W * H * 3)
+            if len(b) < W * H * 3: break
+            last = np.frombuffer(b, np.uint8).reshape(H, W, 3); src_i += 1
+        if last is None: break
+        fr = last.copy()
         for (ct, cx, cy) in clicks:
             if 0 <= t - ct < 0.45:
                 a = (t - ct) / 0.45
@@ -139,7 +167,7 @@ def footage(name, w0, w1, label):
             blend(fr, lab * np.array([1, 1, 1, alpha], np.float32), W - lab.shape[1] - 28, 24)
         enc.stdin.write(fr.tobytes())
     enc.stdin.close(); enc.wait(); dec.kill()
-    return out, n / FPS
+    return out, n / FPS, out_time
 
 # ---------- slides ----------
 def slide(id_, dur):
@@ -150,7 +178,7 @@ def slide(id_, dur):
 
 # ---------- timeline ----------
 SLIDE_BEATS = {'i1', 'i4', 'i5', 's1', 's2', 's3', 's4', 's5', 'g3', 'g4', 'w1', 'w2', 'w3', 'o1'}
-MONTAGE = {'i2': ('p1', 'p3'), 'i3': ('j6', 'j7')}
+MONTAGE = {'i2': ('p1', 'p3'), 'i3': ('j2', 'j5')}
 LABELS = {'tables': 'Import, sort and select', 'plugins': 'Search eight databases', 'join': 'Join tables', 'garuda': 'Share with Garuda gadgets'}
 order = [b for _, _, bs in SECTIONS for b, _ in bs]
 footage_beats = [b for b in order if b in beats]
@@ -170,8 +198,8 @@ for sec, title, bs in SECTIONS:
     def flush():
         if not seg: return
         w0, w1 = beats[seg[0]] - 0.3, beat_end(seg[-1])
-        f, d = footage(f'seg_{seg[0]}', w0, w1, LABELS.get(sec))
-        clips.append((f, d, [(b, beats[b] - w0) for b in seg]))
+        f, d, ot = footage(f'seg_{seg[0]}', w0, w1, LABELS.get(sec), list(seg))
+        clips.append((f, d, [(b, ot(beats[b])) for b in seg]))
         seg.clear()
     for b, _ in bs:
         if b in footage_beats and b not in MONTAGE:
@@ -181,7 +209,7 @@ for sec, title, bs in SECTIONS:
             a, z = MONTAGE[b]
             dur = DUR[b] + 0.8
             w0 = beats[a]; span = beat_end(z) - w0
-            f, _ = footage(f'mont_{b}_src', w0, w0 + span, None)
+            f, _, _ = footage(f'mont_{b}_src', w0, w0 + span, None)
             speed = span / dur
             out = f'{WORK}/mont_{b}.mp4'
             run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-vf', f'setpts=PTS/{speed:.4f},fps={FPS},fade=in:0:8,fade=out:st={dur-0.3:.2f}:d=0.3', '-t', f'{dur:.3f}', '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', out])
@@ -209,7 +237,7 @@ for f, d, aud in clips:
     t += d
 peak = np.abs(track).max(); track = track / peak * 0.89
 sf.write(f'{WORK}/narration.wav', track, SR)
-run(['ffmpeg', '-v', 'error', '-y', '-i', f'{WORK}/video.mp4', '-i', f'{WORK}/narration.wav', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-shortest', '-movflags', '+faststart', OUT])
+run(['ffmpeg', '-v', 'error', '-y', '-i', f'{WORK}/video.mp4', '-i', f'{WORK}/narration.wav', '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-shortest', '-movflags', '+faststart', OUT])
 
 # chapter times
 t = 0.0; marks = []
