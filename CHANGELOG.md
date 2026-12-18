@@ -29,6 +29,8 @@ the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 - The licence is stated correctly as GPL v3 (the README said LGPL; the LICENCE file and source headers are GPL v3).
 
 ### Fixed
+- **Blank windows on some Windows PCs.** RONE now turns off Java's Direct3D drawing at start-up (unless you set `-Dsun.java2d.d3d` yourself). With it on, Java 8 left every RONE window blank on a Windows 11 PC with an NVIDIA RTX 3080.
+- **File choosers** for import and export open in your Documents folder, then the last folder used, instead of the install folder.
 - The gadget zip is named by RONE's UUID and holds one folder of the same name, which is what Garuda's Gadget Installer needs. (It said "No gadget folder present" before.)
 - **Join dialog:** choosing a table wiped the columns you had picked; the pickers could come up empty; only INNER joins worked, because the join-type labels didn't match; a table couldn't be joined with itself; the dialog was too narrow for its controls.
 - Cancelling the file chooser or the format question threw an error.

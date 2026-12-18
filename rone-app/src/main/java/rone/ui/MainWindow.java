@@ -209,6 +209,7 @@ public final class MainWindow implements GarudaHandler.Listener {
 	}
 
 	public static void main(String[] args) {
+		useSafeGraphics();
 		EventQueue.invokeLater(() -> {
 			try {
 				MainWindow window = new MainWindow();
@@ -219,6 +220,18 @@ public final class MainWindow implements GarudaHandler.Listener {
 				showError(exception);
 			}
 		});
+	}
+
+	/**
+	 * Turns off Java's Direct3D drawing on Windows unless the user chose otherwise with
+	 * {@code -Dsun.java2d.d3d=...}. With it on, Java 8 left RONE's windows blank on a Windows 11 PC
+	 * (NVIDIA RTX 3080, 5120x1440). Software drawing is plenty fast for tables. Must run before
+	 * any window is created.
+	 */
+	static void useSafeGraphics() {
+		if (System.getProperty("sun.java2d.d3d") == null) {
+			System.setProperty("sun.java2d.d3d", "false");
+		}
 	}
 
 	public JFrame getFrame() {

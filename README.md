@@ -422,7 +422,7 @@ Start RONE with one of these Java options: `-Drone.reactome.url=…`, `-Drone.ta
 | The Plugins menu says *No plugins installed* | The `plugins` folder must be next to `RONE-2.0.0.jar`. Run the self-test to see which plugins load |
 | `UnsupportedClassVersionError` | Java is older than 8. Install Java 8 or newer |
 | Data from a gadget has wrong or missing column names | Add an [import setting](#manual) for that gadget |
-| The Garuda Dashboard draws once, then ignores clicks or doesn't redraw (seen on a 5120×1440 screen with an NVIDIA card) | A Java drawing problem in Garuda, not RONE. Start Garuda with Java's Direct3D drawing off: set the environment variable `_JAVA_OPTIONS=-Dsun.java2d.d3d=false`, then start Garuda |
+| The Garuda Dashboard draws once, then ignores clicks or doesn't redraw (seen on a 5120×1440 screen with an NVIDIA card) | A Java drawing problem with Direct3D. RONE turns Direct3D off for itself, so its own windows are fine. For Garuda's windows, start Garuda with Java's Direct3D drawing off: set the environment variable `_JAVA_OPTIONS=-Dsun.java2d.d3d=false`, then start Garuda |
 | Gene ID Converter stays at *"Launching Process now..."* | A problem in that gadget, not RONE: it checks on its converter with the `wmic` command, which Windows 11 24H2 and later no longer include. Where Windows still offers it, add it back under *Settings › System › Optional features › Add an optional feature › WMIC* (needs an administrator), then start the gadget again. The converter itself reads RONE's gene lists as they are |
 | Anything else | Run `java -cp RONE-2.0.0.jar rone.app.SelfTest` in the gadget folder and include its output in a bug report |
 
