@@ -18,6 +18,8 @@ the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 - A full manual in the README with generated screenshots, ecosystem examples, and a survey of other data sources.
 
 ### Changed
+- **New gadget UUID: `619b7ead-7275-41f3-b130-604bdb743946`**, the one the Garuda team issued for RONE (June 2020). Version 1 used `11136dd6-baa0-49c0-9c1e-d2bec673eec6`, which is the UUID of the GarudaSDK's AlgoBuilder sample gadget. Remove an old `gadgets\11136dd6-…` folder when upgrading, or Garuda lists RONE twice.
+- **The installable zip is in the repository**, in [`download/`](download/), so you don't have to build RONE to install it.
 - Built with Maven in modules (plugin API, nine plugins, app, gadget) instead of Eclipse projects with jars checked in.
 - The database is now HSQLDB, replacing Apache Derby. Derby was retired in 2025, and it can't do FULL OUTER joins, which RONE offers.
 - Compiled for Java 8, so RONE runs on the Java that Garuda 1.4 installs.

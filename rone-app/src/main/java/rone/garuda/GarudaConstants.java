@@ -21,7 +21,7 @@ package rone.garuda;
 public final class GarudaConstants {
 
 	public static final String GARUDA_NAME = "RONE";
-	public static final String GARUDA_ID = "11136dd6-baa0-49c0-9c1e-d2bec673eec6";
+	public static final String GARUDA_ID = "619b7ead-7275-41f3-b130-604bdb743946";
 
 	private GarudaConstants() {
 	}

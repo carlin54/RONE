@@ -17,7 +17,7 @@ if "%TARGET%"=="" set TARGET=all
 if "%TARGET%"=="all" (
   %MVN% clean verify || exit /b 1
   call :selftest || exit /b 1
-  echo == Gadget: rone-gadget\target\11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip
+  echo == Gadget: rone-gadget\target\619b7ead-7275-41f3-b130-604bdb743946.zip
   exit /b 0
 )
 if "%TARGET%"=="quick" ( %MVN% clean package -DskipTests & exit /b %ERRORLEVEL% )

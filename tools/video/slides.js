@@ -80,7 +80,7 @@ const SLIDES = {
 
   s2: { html: `<div class="center"><div class="h2" data-at="0.2">Download the gadget</div>
       <div class="sub" data-at="0.8">github.com/carlin54/RONE › Releases</div>
-      <div class="file" data-at="2.5">📦 11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip</div>
+      <div class="file" data-at="2.5">📦 619b7ead-7275-41f3-b130-604bdb743946.zip</div>
       <div class="warn" data-at="7.5">Keep the file name. The Gadget Installer uses it to find the gadget.</div></div>` },
 
   s3: { html: `<div class="center"><div class="h2" data-at="0.2">Install in Garuda</div>` +

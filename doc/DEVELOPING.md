@@ -7,7 +7,7 @@
 | `rone-plugin-api` | The contract between RONE and its plugins: `SearchPlugin`, `SearchExtension` (adds a menu; `searchItem` and `speciesMenu` build the usual items), `Search` (runs a lookup, returns rows), `Selection`, `Species` (human, mouse, rat, with each service's name for them) and `WebClient` (HTTP GET and POST with timeouts and retries). Its test jar has `StubServer` and `MenuProbe` for plugin tests |
 | `plugins/*-search` | The nine PF4J plugins: Reactome, TargetMine, InterMine, Ensembl, UniProt, g:Profiler, STRING, NCBI, Percellome. Each builds `<plugin-id>-<version>.jar` with the PF4J manifest entries |
 | `rone-app` | The application, shaded into `RONE-<version>.jar` with every dependency. Main class `rone.ui.MainWindow`; headless check `rone.app.SelfTest` |
-| `rone-gadget` | Assembles the Garuda gadget: `target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip` and `target/gadget/` |
+| `rone-gadget` | Assembles the Garuda gadget: `target/619b7ead-7275-41f3-b130-604bdb743946.zip` and `target/gadget/` |
 | `lib/maven-repo` | Jars that aren't on Maven Central (GarudaSDK 2.0 and its pipeline plugin), in Maven repository layout |
 | `doc/live-fixtures` | Complete responses recorded from every live service; the `*LiveResponseTest` suites parse them |
 | `tools/livecheck` | `LiveCheck`, which runs every plugin search against the live services (`./build.sh livecheck`) |
@@ -90,4 +90,5 @@ These come from reading the SDK 2.0 classes and testing against the stand-in cor
 1. Set the version: `./mvnw versions:set -DnewVersion=X.Y.Z` (the gadget config picks it up).
 2. Add an entry to `CHANGELOG.md`.
 3. Run `./build.sh` and `./build.sh screenshots`.
-4. Tag `vX.Y.Z` and attach `rone-gadget/target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip` to the GitHub release. Keep that file name: Garuda's Gadget Installer needs the zip named by the UUID of the folder inside it.
+4. Copy `rone-gadget/target/619b7ead-7275-41f3-b130-604bdb743946.zip` over `download/619b7ead-7275-41f3-b130-604bdb743946.zip` and commit it: the README's Download link points there. If the version changed, update the version in the README's Download line.
+5. Tag `vX.Y.Z` and attach `rone-gadget/target/619b7ead-7275-41f3-b130-604bdb743946.zip` to the GitHub release. Keep that file name: Garuda's Gadget Installer needs the zip named by the UUID of the folder inside it.

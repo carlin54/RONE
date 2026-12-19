@@ -15,7 +15,7 @@
   <description>
     Assembles the installable Garuda gadget: RONE.jar, the plugins folder, config.txt,
     gadget_config.xml, the icon and the dashboard snapshots. Output:
-    target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip (named by RONE's UUID, as the Gadget Installer requires) and the same files unpacked in target/gadget/.
+    target/619b7ead-7275-41f3-b130-604bdb743946.zip (named by RONE's UUID, as the Gadget Installer requires) and the same files unpacked in target/gadget/.
   </description>
 
   <!-- Depend on everything that goes in the zip, so the reactor builds it first. -->
@@ -85,7 +85,7 @@
             <configuration>
               <!-- Garuda's Gadget Installer looks for a folder named like the zip file, and Garuda wants
                    that folder named by the gadget's UUID, so the zip is named by the UUID too. -->
-              <finalName>11136dd6-baa0-49c0-9c1e-d2bec673eec6</finalName>
+              <finalName>619b7ead-7275-41f3-b130-604bdb743946</finalName>
               <appendAssemblyId>false</appendAssemblyId>
               <descriptors><descriptor>src/assembly/gadget.xml</descriptor></descriptors>
             </configuration>

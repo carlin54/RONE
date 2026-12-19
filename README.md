@@ -19,10 +19,19 @@ Search eight databases (3:59), Join tables (6:54), Share with Garuda gadgets (8:
 
 ![RONE showing Reactome results for EGFR](doc/images/manual/07-reactome-results.png)
 
+## Download
+
+**[⬇ Download RONE 2.0.0 for Garuda](https://github.com/carlin54/RONE/raw/master/download/619b7ead-7275-41f3-b130-604bdb743946.zip)** (`619b7ead-7275-41f3-b130-604bdb743946.zip`, 4.5 MB). No build needed.
+
+The zip is the ready-to-install gadget, kept in this repository at [`download/`](download/). Install it
+with Garuda's Gadget Installer as described under [Install](#install). It also runs without Garuda
+(`java -jar RONE-2.0.0.jar` in the unzipped folder). Java 8 or newer is the only requirement.
+
 ## Contents
 
 Click a heading below to expand it.
 
+- [Download](#download)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Manual](#manual)
@@ -41,15 +50,23 @@ Click a heading below to expand it.
 You need the Garuda platform (the Community Pack 1.4 is the current release) and Java 8 or
 newer. Garuda's installer sets up Java 8; check with `java -version`.
 
-1. Get `11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip`, from a release or by [building it](#building-from-source).
+1. [Download `619b7ead-7275-41f3-b130-604bdb743946.zip`](https://github.com/carlin54/RONE/raw/master/download/619b7ead-7275-41f3-b130-604bdb743946.zip). You don't need to build anything.
 2. Install it in either of these ways:
    - **Gadget Installer:** open Garuda's Gadget Installer (Dashboard › *Installer*), click
      *Select Files* and choose the zip. Don't rename the zip: the installer looks for a folder
      inside it with the same name as the file.
    - **By hand:** close Garuda, then unzip into `<Garuda folder>\gadgets\`. The zip holds one
-     folder, `11136dd6-baa0-49c0-9c1e-d2bec673eec6` (RONE's UUID); Garuda finds gadgets by
+     folder, `619b7ead-7275-41f3-b130-604bdb743946` (RONE's UUID); Garuda finds gadgets by
      scanning `gadgets\` when it starts.
 3. Start Garuda. RONE appears on the Dashboard under *Database* and *Pathways*.
+
+**Upgrading from RONE 1.x:** version 1 used a different gadget folder,
+`gadgets\11136dd6-baa0-49c0-9c1e-d2bec673eec6` (the UUID of the SDK's sample gadget). Close
+Garuda and delete that folder, or Garuda shows two RONEs on the Dashboard.
+
+**Without Garuda:** unzip anywhere and run `java -jar RONE-2.0.0.jar` in the
+`619b7ead-7275-41f3-b130-604bdb743946` folder (or double-click the jar). Everything except sending to and
+receiving from other gadgets works.
 
 The gadget folder contains:
 
@@ -447,7 +464,7 @@ build.cmd               # Windows: the same
 ./build.sh livecheck    # run every plugin search against the live services
 ```
 
-The gadget is written to `rone-gadget/target/11136dd6-baa0-49c0-9c1e-d2bec673eec6.zip`, and unpacked in
+The gadget is written to `rone-gadget/target/619b7ead-7275-41f3-b130-604bdb743946.zip`, and unpacked in
 `rone-gadget/target/gadget/`. On Linux without a display, the UI tests run under `xvfb-run`
 if it is installed. Set `JAVA8_HOME` to run the self-test on a real Java 8.
 
@@ -472,6 +489,7 @@ The project layout, test suites and how to add a plugin are described in
   - The self-test on a real Java 8 runtime.
 - **Acceptance test:** [doc/UAT.md](doc/UAT.md) is a step-by-step check, starting from installing the zip in Garuda.
 - **Not yet verified:**
+  - The on-screen acceptance test in Garuda 1.4 (2026-12-18) ran on the build with the old UUID. The only change since is the gadget's UUID (now `619b7ead-…`, issued by the Garuda team); the automated tests and self-test pass with it, but it has not yet been installed in Garuda by hand.
   - A full round trip through a real Garuda 1.4 core, with real gadgets sending to and receiving from RONE.
   - Installing through the Gadget Installer.
   - The UI tests have run on Linux only, though the look is the same on Windows, since RONE uses Java's own cross-platform look.
