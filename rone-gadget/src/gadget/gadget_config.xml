@@ -21,7 +21,7 @@
         <Category>Database</Category>
 		<Category>Pathways</Category>
     </Categories>
-    <Provider>Sony CSL</Provider> <!-- Name of the provider of this gadget.-->
+    <Provider>Carlin Connell, Queensland University, Sony CSL</Provider> <!-- Name of the provider of this gadget.-->
     <Description>RONE organises data from several sources into tables you can sort, filter and join. It receives gene lists and tables from other Garuda gadgets, searches Reactome, TargetMine, InterMine, Ensembl, UniProt, g:Profiler, STRING and NCBI through plugins, and sends results on to other gadgets. Java 8 or newer; built with Swing, GarudaSDK 2.0, HSQLDB and PF4J. See https://github.com/carlin54/RONE.</Description> <!-- A brief description for this gadget. Will appear on Dashboard -->
     <LoadableKeys><!-- Configuration for the Garuda discoverability-->
 	<InputFileFormat><!-- Determines which files are accepted by this gadget-->
