@@ -90,5 +90,5 @@ These come from reading the SDK 2.0 classes and testing against the stand-in cor
 1. Set the version: `./mvnw versions:set -DnewVersion=X.Y.Z` (the gadget config picks it up).
 2. Add an entry to `CHANGELOG.md`.
 3. Run `./build.sh` and `./build.sh screenshots`.
-4. Copy `rone-gadget/target/619b7ead-7275-41f3-b130-604bdb743946.zip` over `download/619b7ead-7275-41f3-b130-604bdb743946.zip` and commit it: the README's Download link points there. If the version changed, update the version in the README's Download line.
+4. Run `./build.sh release` and commit the result. It copies the built zip to `download/`, where the README's Download link points, and writes its SHA-256 in the README. A test fails if the two don't match. If the version changed, update the version in the README's Download line.
 5. Tag `vX.Y.Z` and attach `rone-gadget/target/619b7ead-7275-41f3-b130-604bdb743946.zip` to the GitHub release. Keep that file name: Garuda's Gadget Installer needs the zip named by the UUID of the folder inside it.

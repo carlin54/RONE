@@ -4,6 +4,7 @@
 #
 #   ./build.sh              clean build, every test, the self-test, and the gadget zip
 #   ./build.sh quick        build the gadget zip without running tests
+#   ./build.sh release      copy the built zip to download/ and put its SHA-256 in the README
 #   ./build.sh test         run the tests only
 #   ./build.sh selftest     run the headless self-test on the built gadget
 #                           (uses $JAVA8_HOME/bin/java if set, to check on Java 8)
@@ -43,6 +44,13 @@ case "${1:-all}" in
   quick)
     "${MVN[@]}" clean package -DskipTests
     echo "== Gadget: rone-gadget/target/619b7ead-7275-41f3-b130-604bdb743946.zip"
+    ;;
+  release)
+    zip=619b7ead-7275-41f3-b130-604bdb743946.zip
+    cp "rone-gadget/target/$zip" "download/$zip"
+    if command -v sha256sum >/dev/null 2>&1; then sum=$(sha256sum "download/$zip"); else sum=$(shasum -a 256 "download/$zip"); fi
+    sed -i.bak -E "s/^SHA-256: \`[0-9a-f]{64}\`/SHA-256: \`${sum%% *}\`/" README.md && rm README.md.bak
+    echo "== download/$zip, SHA-256 ${sum%% *} (written to README.md)"
     ;;
   test)
     with_display "${MVN[@]}" verify

@@ -21,7 +21,7 @@ the same as 1.2.2. The version 1 code is tagged `v1-legacy`.
 - **New logo everywhere.** RONE's windows, taskbar icon, welcome and About screens use the blue logo the README already had, in sizes from 16 to 256 pixels. The Garuda tile image is now 64 x 64 (as in version 1) and filled to its edges; the first 2.0 builds shipped 32 x 32, which Garuda draws at actual size in the corner of the tile. The artwork is `tools/logo/rone-logo.svg`.
 - **New gadget UUID: `619b7ead-7275-41f3-b130-604bdb743946`**, the one the Garuda team issued for RONE (June 2020). Version 1 used `11136dd6-baa0-49c0-9c1e-d2bec673eec6`, which is the UUID of the GarudaSDK's AlgoBuilder sample gadget. Remove an old `gadgets\11136dd6-…` folder when upgrading, or Garuda lists RONE twice.
 - **Provider name** is now "Carlin Connell, Queensland University, Sony CSL", matching the Garuda Community Gateway listing (republished that way in July 2021).
-- **The installable zip is in the repository**, in [`download/`](download/), so you don't have to build RONE to install it.
+- **The installable zip is in the repository**, in [`download/`](download/), so you don't have to build RONE to install it. The README lists its SHA-256 checksum.
 - Built with Maven in modules (plugin API, nine plugins, app, gadget) instead of Eclipse projects with jars checked in.
 - The database is now HSQLDB, replacing Apache Derby. Derby was retired in 2025, and it can't do FULL OUTER joins, which RONE offers.
 - Compiled for Java 8, so RONE runs on the Java that Garuda 1.4 installs.

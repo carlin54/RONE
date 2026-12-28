@@ -23,6 +23,13 @@ Search eight databases (3:59), Join tables (6:54), Share with Garuda gadgets (8:
 
 **[⬇ Download RONE 2.0.0 for Garuda](https://github.com/carlin54/RONE/raw/master/download/619b7ead-7275-41f3-b130-604bdb743946.zip)** (`619b7ead-7275-41f3-b130-604bdb743946.zip`, 4.5 MB). No build needed.
 
+SHA-256: `ff2e870681752ba69f51f610a25c9345e825c80f3bd163a99dc4ff10eccdaeca`
+
+To check your download, run this in the folder you saved it to. The result should match the line above.
+
+- Windows: `certutil -hashfile 619b7ead-7275-41f3-b130-604bdb743946.zip SHA256`
+- Mac or Linux: `shasum -a 256 619b7ead-7275-41f3-b130-604bdb743946.zip`
+
 The zip is the ready-to-install gadget, kept in this repository at [`download/`](download/). Install it
 with Garuda's Gadget Installer as described under [Install](#install). It also runs without Garuda
 (`java -jar RONE-2.0.0.jar` in the unzipped folder). Java 8 or newer is the only requirement.
