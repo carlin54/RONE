@@ -16,4 +16,9 @@ class MainWindowSmokeUiTest extends UiTestBase {
 		window.menuItem("menuNoPlugins").requireDisabled();
 		assertThat(app.getTabbedPane().getTabs()).isEmpty();
 	}
+
+	@Test
+	void windowUsesTheRoneLogo() {
+		assertThat(window.target().getIconImages()).hasSize(Icons.APP_ICON_SIZES.length);
+	}
 }

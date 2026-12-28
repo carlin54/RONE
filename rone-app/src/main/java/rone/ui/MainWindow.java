@@ -18,7 +18,6 @@
 package rone.ui;
 
 import java.awt.EventQueue;
-import java.awt.Image;
 import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -179,10 +178,7 @@ public final class MainWindow implements GarudaHandler.Listener {
 
 		mMainWindowJFrame = new JFrame("RONE");
 		mMainWindowJFrame.setName("mainWindow");
-		Image icon = Icons.appImage();
-		if (icon != null) {
-			mMainWindowJFrame.setIconImage(icon);
-		}
+		mMainWindowJFrame.setIconImages(Icons.appImages());
 		mMainWindowJFrame.setBounds(100, 100, 820, 540);
 		mMainWindowJFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		mMainWindowJFrame.addWindowListener(new WindowAdapter() {

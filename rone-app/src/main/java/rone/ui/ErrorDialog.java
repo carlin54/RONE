@@ -53,6 +53,7 @@ public class ErrorDialog {
 		final JFrame f = new JFrame();
 		mFrame = f;
 		f.setName("errorDialog");
+		f.setIconImages(Icons.appImages());
 		Icon errorIcon = UIManager.getIcon("OptionPane.errorIcon");
 		
 		GridBagLayout gridBagLayout = new GridBagLayout();

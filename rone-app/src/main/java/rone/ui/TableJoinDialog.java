@@ -515,10 +515,7 @@ public final class TableJoinDialog extends JFrame  {
 	}
 
 	private void setIcon() {
-		java.awt.Image icon = Icons.appImage();
-		if (icon != null) {
-			this.setIconImage(icon);
-		}
+		setIconImages(Icons.appImages());
 	}
 	
 	
