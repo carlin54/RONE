@@ -1,12 +1,14 @@
 // Slide definitions. Each slide: id, dur (s), html (with data-at="seconds" on elements that appear).
+// Same artwork as tools/logo/rone-logo.svg.
 const LOGO = (size) => `
-<svg width="${size}" height="${size}" viewBox="0 0 128 128">
-  <rect x="4" y="4" width="120" height="120" rx="22" fill="#275e99"/>
-  <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round">
-    <line x1="22" y1="40" x2="52" y2="40"/><line x1="22" y1="64" x2="52" y2="64"/><line x1="22" y1="88" x2="52" y2="88"/>
-    <path d="M52 40 C62 40 62 64 72 64"/><path d="M52 88 C62 88 62 64 72 64"/><line x1="52" y1="64" x2="72" y2="64"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#fff"/>
+  <g fill="none" stroke-width="3.2">
+    <ellipse cx="32" cy="50.5" rx="30.4" ry="11.8" stroke="#2d882d"/>
+    <g stroke="#226666"><ellipse cx="32" cy="38.5" rx="30.4" ry="11.8"/><path d="M1.6 38.5V51M62.4 38.5V51"/></g>
+    <g stroke="#aa6c39"><ellipse cx="32" cy="24.5" rx="30.4" ry="11.8"/><path d="M1.6 24.5V38M62.4 24.5V38"/></g>
+    <g stroke="#aa3939"><ellipse cx="32" cy="13.5" rx="30.4" ry="11.8"/><path d="M1.6 13.5V25M62.4 13.5V25"/></g>
   </g>
-  <line x1="74" y1="64" x2="106" y2="64" stroke="#ffd666" stroke-width="9" stroke-linecap="round"/>
 </svg>`;
 
 function chapterCard(n, title, sub) {

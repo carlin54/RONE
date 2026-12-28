@@ -23,7 +23,7 @@ Search eight databases (3:59), Join tables (6:54), Share with Garuda gadgets (8:
 
 **[⬇ Download RONE 2.0.0 for Garuda](https://github.com/carlin54/RONE/raw/master/download/619b7ead-7275-41f3-b130-604bdb743946.zip)** (`619b7ead-7275-41f3-b130-604bdb743946.zip`, 4.5 MB). No build needed.
 
-SHA-256: `ff2e870681752ba69f51f610a25c9345e825c80f3bd163a99dc4ff10eccdaeca`
+SHA-256: `8b0de8de5d37dd38191f634d1414c21a888822db697c74d7238c4e99c26e6560`
 
 To check your download, run this in the folder you saved it to. The result should match the line above.
 

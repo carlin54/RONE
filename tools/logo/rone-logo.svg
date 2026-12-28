@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- The RONE logo: three tables joined into one. render.js turns this into every PNG RONE uses. -->
-  <rect id="tile" width="128" height="128" rx="24" fill="#275e99"/>
-  <g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round">
-    <path d="M19 36H50C62 36 60 64 72 64"/>
-    <path d="M19 64H72"/>
-    <path d="M19 92H50C62 92 60 64 72 64"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- The RONE logo: a stack of four rings. Traced from the original 64 x 64 image (rone_icon_64.png),
+       for the sizes that image is too small or too big for. See render.js. -->
+  <rect width="64" height="64" fill="#fff"/>
+  <g fill="none" stroke-width="3.2">
+    <ellipse cx="32" cy="50.5" rx="30.4" ry="11.8" stroke="#2d882d"/>
+    <g stroke="#226666"><ellipse cx="32" cy="38.5" rx="30.4" ry="11.8"/><path d="M1.6 38.5V51M62.4 38.5V51"/></g>
+    <g stroke="#aa6c39"><ellipse cx="32" cy="24.5" rx="30.4" ry="11.8"/><path d="M1.6 24.5V38M62.4 24.5V38"/></g>
+    <g stroke="#aa3939"><ellipse cx="32" cy="13.5" rx="30.4" ry="11.8"/><path d="M1.6 13.5V25M62.4 13.5V25"/></g>
   </g>
-  <path d="M74 64H109" stroke="#ffd666" stroke-width="10" stroke-linecap="round"/>
 </svg>
