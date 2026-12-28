@@ -139,5 +139,11 @@ public final class FakeGarudaCore implements AutoCloseable {
 	public void close() throws IOException {
 		disconnect();
 		mServer.close();
+		// The port keeps accepting until a blocked accept() has returned, so wait for that.
+		try {
+			mThread.join(TimeUnit.SECONDS.toMillis(5));
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 }
