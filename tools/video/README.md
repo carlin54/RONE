@@ -1,6 +1,6 @@
 # Tutorial video tools
 
-How `RONE-tutorial.mp4` was made, so it can be remade after UI changes.
+How the first RONE 2.0 tutorial (December 2026, 10 minutes) was made. That video has been replaced by the ones linked in the [main README](../../README.md#videos); the old file is in the Git history (commit `97fd25f`, `RONE-tutorial.mp4`).
 
 - `script.py`: the narration, by chapter and beat. `tts.py` turns it into one WAV per beat (Kokoro TTS, voice `af_heart`) and `beats.properties` (each beat's length).
 - `rone-app/src/test/java/rone/ui/DemoVideo.java`: drives the real RONE window at narration pace, writing `events.log` (beat times, pointer, clicks). It only runs when `-Drone.demo=<dir>` is set. `-Drone.demo.live=true` uses the running Garuda core and the live databases; otherwise recorded responses and a stand-in core.
