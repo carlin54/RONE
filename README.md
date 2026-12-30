@@ -13,9 +13,14 @@ It is written in Java (Swing) and uses GarudaSDK 2.0, an embedded HSQLDB databas
 plugins. It runs on Java 8 or newer, which includes the Java 8 runtime that the Garuda 1.4
 Community Pack installs.
 
-**Video tutorial:** [RONE-tutorial.mp4](RONE-tutorial.mp4) (10 minutes, narrated) shows RONE 2.0 running in Garuda 1.4
-against the live databases. Chapters: Why RONE (0:00), Install and check (1:15), Import, sort and select (2:24),
-Search eight databases (3:59), Join tables (6:54), Share with Garuda gadgets (8:09), Three workflows (9:03).
+## Videos
+
+Click a picture to watch the video on YouTube.
+
+| Tutorial | Install and test |
+|:---:|:---:|
+| [![Watch the RONE tutorial on YouTube](doc/images/video/tutorial.png)](https://youtu.be/vNsAvKBrpTY) | [![Watch RONE being installed and tested on YouTube](doc/images/video/install-and-test.png)](https://youtu.be/d8UEUMZ8mOI) |
+| **[From gene clusters to answers](https://youtu.be/vNsAvKBrpTY)** (5 minutes, narrated). Uses RONE on two gene clusters from a published mouse liver study: enrichment, interaction partners, joins and export. | **[Installing and testing RONE in Garuda 1.4](https://youtu.be/d8UEUMZ8mOI)** (5 minutes, captions only). Installs the zip with the Gadget Installer, then tries the imports, searches, joins and exports. |
 
 ![RONE showing Reactome results for EGFR](doc/images/manual/07-reactome-results.png)
 
