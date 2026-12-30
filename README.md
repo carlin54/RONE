@@ -499,11 +499,13 @@ The project layout, test suites and how to add a plugin are described in
   - `./build.sh livecheck`: all 40 searches pass, running the plugins' own code. That is Reactome, TargetMine, 7 InterMine entries (pathways and GO), and Ensembl, UniProt, g:Profiler (enrichment and conversion), STRING (partners and enrichment) and NCBI (Gene and GEO) for human, mouse and rat.
   - Garuda 1.4's gadget folder layout.
   - The self-test on a real Java 8 runtime.
+- **Checked on screen in Garuda 1.4 (2026-12-30), under the new UUID `619b7ead-…`** ([video](https://youtu.be/d8UEUMZ8mOI)):
+  - Installing the zip through the Gadget Installer, finding RONE on the Dashboard and starting it from there.
+  - Sending a gene list from RONE to another gadget (Gene ID Converter).
 - **Acceptance test:** [doc/UAT.md](doc/UAT.md) is a step-by-step check, starting from installing the zip in Garuda.
 - **Not yet verified:**
-  - The on-screen acceptance test in Garuda 1.4 (2026-12-18) ran on the build with the old UUID. The only change since is the gadget's UUID (now `619b7ead-…`, issued by the Garuda team); the automated tests and self-test pass with it, but it has not yet been installed in Garuda by hand.
+  - The full on-screen acceptance test (2026-12-18) ran on the build with the old UUID. It has not been repeated in full since the switch to `619b7ead-…`; the install video covers part of it.
   - A full round trip through a real Garuda 1.4 core, with real gadgets sending to and receiving from RONE.
-  - Installing through the Gadget Installer.
   - The UI tests have run on Linux only, though the look is the same on Windows, since RONE uses Java's own cross-platform look.
 - **Known limitations:**
   - Percellome is offline.
